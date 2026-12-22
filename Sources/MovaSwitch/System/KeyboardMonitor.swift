@@ -126,10 +126,15 @@ final class KeyboardMonitor {
   /// is no longer right before the caret. Runs only while someone is typing.
   private func startWatchdog() {
     guard watchdog == nil else { return }
+    var lastCheck = ContinuousClock.now
     watchdog = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] timer in
       guard let self else { return timer.invalidate() }
-      let isIdle = ContinuousClock.now - lastKeyTime > Self.maxPause
-      guard isIdle || IsSecureEventInputEnabled() else { return }
+      let now = ContinuousClock.now
+      let isIdle = now - lastKeyTime > Self.maxPause
+      // A late check may have missed Secure Input.
+      let isLate = now - lastCheck > .milliseconds(500)
+      lastCheck = now
+      guard isIdle || isLate || IsSecureEventInputEnabled() else { return }
       if buffer.isEmpty, !buffer.isBroken { interrupt() } else { breakWord() }
       if isIdle {
         timer.invalidate()

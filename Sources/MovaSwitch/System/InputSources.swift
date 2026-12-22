@@ -12,13 +12,14 @@ enum InputSources {
     let keyMap: LayoutKeyMap
   }
 
+  /// Nil for input methods (Pinyin and the like): they have no key table of their own.
   static func current() -> Layout? {
-    guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue() else { return nil }
+    guard let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue() else { return nil }
     return layout(for: source)
   }
 
   static func currentID() -> String? {
-    guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue() else { return nil }
+    guard let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue() else { return nil }
     return string(source, kTISPropertyInputSourceID)
   }
 
