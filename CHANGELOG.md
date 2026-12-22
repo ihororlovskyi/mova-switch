@@ -12,3 +12,5 @@ First prototype.
 3. Pure wrong-layout detector for English and Ukrainian (Ukrainian and
    Ukrainian-PC layouts) backed by the macOS spell checker.
 4. Word replacement with synthetic key events and input source switching.
+5. Short words the dictionary misjudges (`wt` -> `це`, `еру` -> `the`) are fixed;
+   single letters and ambiguous words are fixed together with the next word.

@@ -7,6 +7,7 @@ import MovaSwitchCore
 final class Corrector {
   private let settings: Settings
   private let lexicon = SpellCheckerLexicon()
+  private var held = HeldWords()
   private(set) var correctionCount = 0
   var onCorrection: (() -> Void)?
 
@@ -15,14 +16,21 @@ final class Corrector {
   }
 
   func wordFinished(_ strokes: [KeyStroke]) {
-    guard settings.isEnabled, Permissions.canPost, !IsSecureEventInputEnabled() else { return }
-    guard let current = InputSources.current(),
-          let alternative = InputSources.alternative(to: current.keyMap.language) else { return }
-    let decision = Detector.decide(
-      strokes: strokes,
-      current: current.keyMap,
-      alternative: alternative.keyMap,
-      lexicon: lexicon
+    guard settings.isEnabled, Permissions.canPost, !IsSecureEventInputEnabled(),
+          let current = InputSources.current(),
+          let alternative = InputSources.alternative(to: current.keyMap.language) else {
+      held.reset()
+      return
+    }
+    let decision = held.resolve(
+      Detector.decide(
+        strokes: strokes,
+        current: current.keyMap,
+        alternative: alternative.keyMap,
+        lexicon: lexicon
+      ),
+      strokeCount: strokes.count,
+      currentLayoutID: current.keyMap.id
     )
     guard case let .replace(replacement, deleteCount, _) = decision else { return }
     // The Space that ended the word is already in the text: delete it too and type it again.
@@ -30,6 +38,11 @@ final class Corrector {
     InputSources.select(alternative)
     correctionCount += 1
     onCorrection?()
+  }
+
+  /// The caret may have moved, so the held words are no longer right before it.
+  func typingInterrupted() {
+    held.reset()
   }
 }
 

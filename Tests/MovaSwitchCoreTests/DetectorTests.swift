@@ -49,6 +49,10 @@ struct DetectorTests {
     Case(typed: "ghbdsn/", current: .abc, alternative: .ukrainianPC, expected: "привіт."),
     Case(typed: "руддщб", current: .ukrainianPC, alternative: .abc, expected: "hello,"),
     Case(typed: "вщтєе", current: .ukrainianPC, alternative: .abc, expected: "don't"),
+    // The dictionary accepts these as typed; ShortWords overrides it.
+    Case(typed: "еру", current: .ukrainianPC, alternative: .abc, expected: "the"),
+    Case(typed: "wt", current: .abc, alternative: .ukrainianPC, expected: "це"),
+    Case(typed: "Wt", current: .abc, alternative: .ukrainianPC, expected: "Це"),
     // Apple's Ukrainian layout swaps і and и against Ukrainian-PC.
     Case(typed: "ghsdbn", current: .abc, alternative: .ukrainian, expected: "привіт"),
   ]
@@ -66,8 +70,7 @@ struct DetectorTests {
     Case(typed: "PCE", current: .abc, alternative: .ukrainianPC, expected: nil),
     Case(typed: "github.com/x", current: .abc, alternative: .ukrainianPC, expected: nil),
     Case(typed: "a.b", current: .abc, alternative: .ukrainianPC, expected: nil),
-    // Known false negative: "the" typed in Ukrainian is "еру", which the dictionary accepts.
-    Case(typed: "еру", current: .ukrainianPC, alternative: .abc, expected: nil),
+    Case(typed: "WT", current: .abc, alternative: .ukrainianPC, expected: nil),
     // "ok" is a word as typed, so its Ukrainian rendering "щл" is never considered.
     Case(typed: "ok", current: .abc, alternative: .ukrainianPC, expected: nil),
   ]

@@ -19,14 +19,19 @@ Status: prototype 0.0.1. Apple Silicon, macOS 14 or later.
    language, it stays. Otherwise, if the other rendering is a dictionary word of
    the other language, mova-switch deletes the word with synthetic Backspace
    presses, types the corrected word and switches the layout.
-4. Words with digits, single letters, camelCase and short all-caps words
-   (abbreviations) are left alone. Nothing happens while macOS Secure Input is
+4. Some short words read as a word in both layouts: `wt` (`це`) is in the English
+   dictionary. The common unambiguous ones are fixed at once. Single letters and
+   words such as `db` (`ви`) wait for the next word and are fixed together with it:
+   `f wt` becomes `а це`.
+5. Words with digits, camelCase and short all-caps words (abbreviations) are left
+   alone. Nothing happens while macOS Secure Input is
    on (password fields).
 
 ## Privacy
 
 mova-switch sees every key press, so it is built to forget them: the current word
-lives only in memory until the next Space, nothing is written to disk or logs,
+lives only in memory until the next Space (a short ambiguous word until the word
+after it is judged), nothing is written to disk or logs,
 and the app makes no network requests.
 
 ## Build
@@ -65,8 +70,9 @@ tccutil reset Accessibility com.ihororlovskyi.mova-switch
    used as a pair.
 2. Correction happens on Space only. There is no undo shortcut yet: use the
    app's own Undo or retype.
-3. A word that is valid in both languages stays as typed: `еру` (`the` typed in
-   Ukrainian) is a dictionary word, so it is not fixed.
+3. A word that is valid in both languages stays as typed unless it is on the
+   built-in list of short words. A single letter with no wrong-layout word right
+   after it stays too.
 4. Keys typed while the correction is being posted may land in between.
 5. Apps that read the key code instead of the Unicode string of a synthetic
    event may receive wrong characters.

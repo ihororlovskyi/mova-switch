@@ -20,6 +20,45 @@ struct SpellCheckerLexiconTests {
     #expect(decision == .replace(replacement: expected, deleteCount: keys.count, targetLayoutID: KeyMap.ukrainianPC.id))
   }
 
+  /// Types whole phrases on ABC and applies every fix the way the app does.
+  @Test(arguments: [
+    ("f wt gthtdshrf", "а це перевірка"),
+    ("z e vfufpbys", "я у магазині"),
+    ("db ghfw.'nt", "ви працюєте"),
+    ("pf wt", "за це"),
+    ("f hello", "f hello"),
+    ("db", "db"),
+    ("plan d hello", "plan d hello"),
+  ])
+  func phrases(typed: String, expected: String) {
+    var held = HeldWords()
+    var text = ""
+    var layout = KeyMap.abc
+    for word in typed.split(separator: " ") {
+      let keys = word.map { stroke(for: $0, in: .abc) }
+      let other = layout.id == KeyMap.abc.id ? KeyMap.ukrainianPC : .abc
+      text += (layout.render(keys) ?? "") + " "
+      let decision = held.resolve(
+        Detector.decide(strokes: keys, current: layout, alternative: other, lexicon: lexicon),
+        strokeCount: keys.count,
+        currentLayoutID: layout.id
+      )
+      if case let .replace(replacement, deleteCount, _) = decision {
+        text = text.dropLast(deleteCount + 1) + replacement + " "
+        layout = other
+      }
+    }
+    #expect(text == expected + " ")
+  }
+
+  @Test func interruptionForgetsHeldWords() {
+    var held = HeldWords()
+    _ = held.resolve(.hold(replacement: "а"), strokeCount: 1, currentLayoutID: "abc")
+    held.reset()
+    let fix = Decision.replace(replacement: "це", deleteCount: 2, targetLayoutID: "uk")
+    #expect(held.resolve(fix, strokeCount: 2, currentLayoutID: "abc") == fix)
+  }
+
   @Test(arguments: [("руддщ", "hello"), ("цщкв", "word"), ("дфнщге", "layout")])
   func cyrillicTypedEnglishWordsAreFixed(typed: String, expected: String) {
     let keys = typed.map { stroke(for: $0, in: .ukrainianPC) }

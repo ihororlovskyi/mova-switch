@@ -12,6 +12,7 @@ final class KeyboardMonitor {
   typealias WordHandler = ([KeyStroke]) -> Void
 
   private let onWord: WordHandler
+  private let onInterruption: () -> Void
   private var tap: CFMachPort?
   private var buffer: [KeyStroke] = []
   private let maxWordLength = 40
@@ -22,8 +23,9 @@ final class KeyboardMonitor {
   /// digits, punctuation keys that carry х ї ж є б ю ґ ʼ in Ukrainian).
   private static let wordKeys = Set<UInt16>((0...50).filter { ![36, 48, 49].contains($0) }.map(UInt16.init))
 
-  init(onWord: @escaping WordHandler) {
+  init(onWord: @escaping WordHandler, onInterruption: @escaping () -> Void) {
     self.onWord = onWord
+    self.onInterruption = onInterruption
   }
 
   var isRunning: Bool { tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false }
@@ -56,10 +58,10 @@ final class KeyboardMonitor {
   private func handle(_ type: CGEventType, _ event: CGEvent) {
     switch type {
     case .tapDisabledByTimeout, .tapDisabledByUserInput:
-      buffer.removeAll()
+      interrupt()
       if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
     case .leftMouseDown, .rightMouseDown:
-      buffer.removeAll()
+      interrupt()
     case .keyDown:
       handleKey(event)
     default:
@@ -71,23 +73,25 @@ final class KeyboardMonitor {
     if event.getIntegerValueField(.eventSourceUserData) == syntheticEventMarker { return }
     let flags = event.flags
     if flags.contains(.maskCommand) || flags.contains(.maskControl) || flags.contains(.maskAlternate) {
-      buffer.removeAll()
+      interrupt()
       return
     }
     let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
     switch keyCode {
     case Self.space:
-      let word = buffer
-      buffer.removeAll()
-      if !word.isEmpty {
-        // Leave the tap callback first so the Space reaches the app before the fix.
-        DispatchQueue.main.async { [onWord] in onWord(word) }
+      guard !buffer.isEmpty else {
+        interrupt()
+        return
       }
+      let word = buffer
+      buffer = []
+      // Leave the tap callback first so the Space reaches the app before the fix.
+      DispatchQueue.main.async { [onWord] in onWord(word) }
     case Self.delete:
-      if !buffer.isEmpty { buffer.removeLast() }
+      if buffer.isEmpty { interrupt() } else { buffer.removeLast() }
     case let code where Self.wordKeys.contains(code):
       if event.getIntegerValueField(.keyboardEventAutorepeat) != 0 {
-        buffer.removeAll()
+        interrupt()
         return
       }
       buffer.append(KeyStroke(
@@ -95,10 +99,16 @@ final class KeyboardMonitor {
         shift: flags.contains(.maskShift),
         capsLock: flags.contains(.maskAlphaShift)
       ))
-      if buffer.count > maxWordLength { buffer.removeAll() }
+      if buffer.count > maxWordLength { interrupt() }
     default:
       // Return, Tab, Escape, arrows, function keys: the word is over without correction.
-      buffer.removeAll()
+      interrupt()
     }
+  }
+
+  /// Drops the word; queued like onWord so both arrive in typing order.
+  private func interrupt() {
+    buffer.removeAll()
+    DispatchQueue.main.async { [onInterruption] in onInterruption() }
   }
 }

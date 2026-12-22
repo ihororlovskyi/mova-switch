@@ -4,6 +4,8 @@ public enum Decision: Equatable, Sendable {
   /// The word was typed in the wrong layout: delete `deleteCount` characters,
   /// type `replacement` and switch to the layout `targetLayoutID`.
   case replace(replacement: String, deleteCount: Int, targetLayoutID: String)
+  /// Plausible in both layouts: stays for now, the next word decides (see HeldWords).
+  case hold(replacement: String)
 }
 
 public enum KeepReason: Equatable, Sendable {
@@ -19,7 +21,7 @@ public enum KeepReason: Equatable, Sendable {
 
 /// Pure wrong-layout detector: key presses in, decision out. No state, no I/O.
 public enum Detector {
-  /// Shortest word, in letters, the detector judges. Single letters ("b" -> "и") stay as typed.
+  /// Shortest word, in letters, the detector judges on its own.
   public static let minimumLetters = 2
   /// All-caps words up to this length are treated as abbreviations (API, NASA, ЗСУ).
   public static let abbreviationLength = 4
@@ -40,14 +42,25 @@ public enum Detector {
       return .keep(.containsDigit)
     }
 
-    // A word that is fine as typed stays, whatever the other layout would give.
+    let otherWord = coreAllowingTrailingPunctuation(other, language: alternative.language)
+    if let otherWord {
+      if ShortWords.isAmbiguous(otherWord, in: alternative.language) {
+        return .hold(replacement: other)
+      }
+      if ShortWords.isCertain(otherWord, in: alternative.language),
+         otherWord != otherWord.uppercased(), !hasInnerCapital(otherWord) {
+        return .replace(replacement: other, deleteCount: strokes.count, targetLayoutID: alternative.id)
+      }
+    }
+
+    // Any other word that is fine as typed stays, whatever the other layout would give.
     let typedCore = trimmedToLetters(typed, language: current.language)
     if isWordShape(typedCore, language: current.language),
        lexicon.isWord(typedCore, in: current.language) {
       return .keep(.validInCurrentLayout)
     }
 
-    guard let otherCore = coreAllowingTrailingPunctuation(other, language: alternative.language),
+    guard let otherCore = otherWord,
           isWordShape(otherCore, language: alternative.language) else {
       return .keep(.notLettersInOtherLayout)
     }
