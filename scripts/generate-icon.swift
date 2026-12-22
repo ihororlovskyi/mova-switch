@@ -5,25 +5,31 @@ import AppKit
 let output = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
   .deletingLastPathComponent().appendingPathComponent("Sources/MovaSwitch/Resources/AppIcon.icns")
 let background = NSGradient(
-  starting: NSColor(srgbRed: 0.09, green: 0.22, blue: 0.55, alpha: 1),
-  ending: NSColor(srgbRed: 0.20, green: 0.47, blue: 0.90, alpha: 1)
+  starting: NSColor(srgbRed: 0.83, green: 0.835, blue: 0.847, alpha: 1), ending: .white
 )!
+let dark = NSGradient(
+  starting: NSColor(srgbRed: 0.063, green: 0.067, blue: 0.078, alpha: 1),
+  ending: NSColor(srgbRed: 0.224, green: 0.227, blue: 0.243, alpha: 1)
+)!
+let ink = NSColor(srgbRed: 0.153, green: 0.157, blue: 0.169, alpha: 1)
 
-func drawKey(_ letter: String, in rect: NSRect, fill: NSColor, text: NSColor) {
-  fill.setFill()
-  NSBezierPath(roundedRect: rect, xRadius: 80, yRadius: 80).fill()
+func drawKey(_ letter: String, in rect: NSRect, fill: NSGradient, text: NSColor) {
+  let key = NSBezierPath(roundedRect: rect, xRadius: 80, yRadius: 80)
+  fill.draw(in: key, angle: 90)
+  ink.setStroke()
+  key.lineWidth = 24
+  key.stroke()
   let label = NSAttributedString(string: letter, attributes: [
-    .font: NSFont(name: "Helvetica-Bold", size: 270)!, .foregroundColor: text,
+    .font: NSFont(name: "Helvetica-Bold", size: 240)!, .foregroundColor: text,
   ])
   let size = label.size()
   label.draw(at: NSPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2))
 }
 
 func drawSymbol() {
-  let blue = NSColor(srgbRed: 0.09, green: 0.22, blue: 0.55, alpha: 1)
-  drawKey("A", in: NSRect(x: 190, y: 454, width: 380, height: 380), fill: .white, text: blue)
-  let yellow = NSColor(srgbRed: 1, green: 0.84, blue: 0.2, alpha: 1)
-  drawKey("Ї", in: NSRect(x: 454, y: 190, width: 380, height: 380), fill: yellow, text: blue)
+  drawKey("A", in: NSRect(x: 190, y: 484, width: 350, height: 350), fill: dark, text: .white)
+  let light = NSGradient(starting: .white, ending: .white)!
+  drawKey("Ї", in: NSRect(x: 484, y: 190, width: 350, height: 350), fill: light, text: ink)
 }
 
 func render(_ pixels: Int) -> Data {
