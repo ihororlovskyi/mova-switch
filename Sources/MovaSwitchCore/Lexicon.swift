@@ -4,15 +4,13 @@ public protocol Lexicon {
   func isWord(_ word: String, in language: Language) -> Bool
 }
 
-/// Fixed word lists, for tests and for words the system dictionary lacks.
-public struct SetLexicon: Lexicon {
-  private let words: [Language: Set<String>]
-
-  public init(english: Set<String>, ukrainian: Set<String>) {
-    words = [.english: english, .ukrainian: ukrainian]
-  }
-
-  public func isWord(_ word: String, in language: Language) -> Bool {
-    words[language]?.contains(word.lowercased()) ?? false
+extension Lexicon {
+  /// False when the dictionary is missing. macOS lists a language before its
+  /// dictionary is downloaded and then accepts any word in it (seen on macOS 15.8).
+  public func isReady(for language: Language) -> Bool {
+    switch language {
+    case .english: return isWord("hello", in: language) && !isWord("zzxqj", in: language)
+    case .ukrainian: return isWord("привіт", in: language) && !isWord("ґґжщ", in: language)
+    }
   }
 }

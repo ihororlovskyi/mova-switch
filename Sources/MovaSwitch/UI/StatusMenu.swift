@@ -1,4 +1,5 @@
 import AppKit
+import MovaSwitchCore
 
 final class StatusMenu: NSObject {
   private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -48,6 +49,9 @@ final class StatusMenu: NSObject {
       let grant = NSMenuItem(title: "Open Privacy Settings...", action: #selector(requestPermissions), keyEquivalent: "")
       grant.target = self
       menu.addItem(grant)
+    }
+    for language in corrector.missingDictionaries {
+      menu.addItem(disabled("No \(String(describing: language).capitalized) spelling dictionary: fixes are off"))
     }
     menu.addItem(.separator())
     menu.addItem(NSMenuItem(title: "Quit MovaSwitch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))

@@ -6,19 +6,21 @@ import MovaSwitchCore
 let syntheticEventMarker: Int64 = 0x6D6F_7661 // "mova"
 
 /// Listen-only session event tap that collects the key presses of the current
-/// word and hands them over on Space. The buffer lives only in memory and is
-/// dropped at every boundary; nothing is logged or stored.
+/// word and hands them over on Space with the app they were typed in. The buffer
+/// lives only in memory and is dropped at every boundary; nothing is logged or stored.
 final class KeyboardMonitor {
-  typealias WordHandler = ([KeyStroke]) -> Void
+  typealias WordHandler = ([KeyStroke], pid_t?) -> Void
 
   private let onWord: WordHandler
   private let onInterruption: () -> Void
   private var tap: CFMachPort?
-  private var buffer: [KeyStroke] = []
-  private let maxWordLength = 40
+  private var buffer = WordBuffer()
+  private var app: pid_t?
 
   private static let space: UInt16 = 49
   private static let delete: UInt16 = 51
+  /// Return, Tab, Escape, keypad Enter: the next key starts a new word.
+  private static let boundaryKeys: Set<UInt16> = [36, 48, 53, 76]
   /// Keys whose characters can be part of a word in either layout (letters,
   /// digits, punctuation keys that carry х ї ж є б ю ґ ʼ in Ukrainian).
   private static let wordKeys = Set<UInt16>((0...50).filter { ![36, 48, 49].contains($0) }.map(UInt16.init))
@@ -27,6 +29,8 @@ final class KeyboardMonitor {
     self.onWord = onWord
     self.onInterruption = onInterruption
   }
+
+  static var activeApp: pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
 
   var isRunning: Bool { tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false }
 
@@ -58,7 +62,7 @@ final class KeyboardMonitor {
   private func handle(_ type: CGEventType, _ event: CGEvent) {
     switch type {
     case .tapDisabledByTimeout, .tapDisabledByUserInput:
-      interrupt()
+      breakWord()
       if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
     case .leftMouseDown, .rightMouseDown:
       interrupt()
@@ -71,44 +75,51 @@ final class KeyboardMonitor {
 
   private func handleKey(_ event: CGEvent) {
     if event.getIntegerValueField(.eventSourceUserData) == syntheticEventMarker { return }
+    let activeApp = Self.activeApp
+    if activeApp != app {
+      app = activeApp
+      interrupt()
+    }
     let flags = event.flags
-    if flags.contains(.maskCommand) || flags.contains(.maskControl) || flags.contains(.maskAlternate) {
+    let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+    if flags.contains(.maskCommand) || flags.contains(.maskControl) || Self.boundaryKeys.contains(keyCode) {
       interrupt()
       return
     }
-    let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
     switch keyCode {
     case Self.space:
-      guard !buffer.isEmpty else {
+      guard let word = buffer.finish() else {
         interrupt()
         return
       }
-      let word = buffer
-      buffer = []
       // Leave the tap callback first so the Space reaches the app before the fix.
-      DispatchQueue.main.async { [onWord] in onWord(word) }
+      DispatchQueue.main.async { [onWord] in onWord(word, activeApp) }
+    case _ where flags.contains(.maskAlternate):
+      breakWord()
     case Self.delete:
-      if buffer.isEmpty { interrupt() } else { buffer.removeLast() }
-    case let code where Self.wordKeys.contains(code):
-      if event.getIntegerValueField(.keyboardEventAutorepeat) != 0 {
-        interrupt()
-        return
-      }
+      buffer.deleteLast()
+      if buffer.isBroken { breakWord() }
+    case let code where Self.wordKeys.contains(code) && event.getIntegerValueField(.keyboardEventAutorepeat) == 0:
       buffer.append(KeyStroke(
         keyCode: code,
         shift: flags.contains(.maskShift),
         capsLock: flags.contains(.maskAlphaShift)
       ))
-      if buffer.count > maxWordLength { interrupt() }
     default:
-      // Return, Tab, Escape, arrows, function keys: the word is over without correction.
-      interrupt()
+      // Held keys, the number pad and arrows: the word on screen is not the one collected.
+      breakWord()
     }
   }
 
-  /// Drops the word; queued like onWord so both arrive in typing order.
+  /// A new word starts here; earlier text is out of reach. Queued like onWord so
+  /// both arrive in typing order.
   private func interrupt() {
-    buffer.removeAll()
+    buffer.reset()
     DispatchQueue.main.async { [onInterruption] in onInterruption() }
+  }
+
+  private func breakWord() {
+    interrupt()
+    buffer.breakWord()
   }
 }

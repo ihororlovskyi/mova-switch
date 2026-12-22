@@ -24,8 +24,13 @@ Status: prototype 0.0.1. Apple Silicon, macOS 14 or later.
    words such as `db` (`ви`) wait for the next word and are fixed together with it:
    `f wt` becomes `а це`.
 5. Words with digits, camelCase and short all-caps words (abbreviations) are left
-   alone. Nothing happens while macOS Secure Input is
-   on (password fields).
+   alone. So is a word whose beginning the app did not see: after an arrow key, a
+   held key, the number pad or Backspace into earlier text it waits for the next
+   word. Switching to another app drops everything collected.
+6. Nothing happens while macOS Secure Input is on (password fields).
+7. Fixes stay off until both the English and the Ukrainian spelling dictionaries are
+   on the Mac; the menu names the missing one. macOS downloads the dictionary after
+   the language is added in System Settings > Keyboard > Text Input > Edit > Spelling.
 
 ## Privacy
 
@@ -105,7 +110,10 @@ tccutil reset Accessibility com.ihororlovskyi.mova-switch
    built-in list of short words. A single letter with no wrong-layout word right
    after it stays too.
 4. Keys typed while the correction is being posted may land in between.
-5. Apps that read the key code instead of the Unicode string of a synthetic
+5. After a click in the middle of a word, the part typed after the click is judged
+   as a word of its own. A focus change inside one app without a click or a key
+   press is not noticed.
+6. Apps that read the key code instead of the Unicode string of a synthetic
    event may receive wrong characters.
 
 ## License

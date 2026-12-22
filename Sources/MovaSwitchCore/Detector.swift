@@ -43,12 +43,13 @@ public enum Detector {
     }
 
     let otherWord = coreAllowingTrailingPunctuation(other, language: alternative.language)
-    if let otherWord {
+    // A single capital starts a sentence; longer all-caps words may be abbreviations.
+    if let otherWord, !hasInnerCapital(otherWord),
+       otherWord.count == 1 || otherWord != otherWord.uppercased() {
       if ShortWords.isAmbiguous(otherWord, in: alternative.language) {
         return .hold(replacement: other)
       }
-      if ShortWords.isCertain(otherWord, in: alternative.language),
-         otherWord != otherWord.uppercased(), !hasInnerCapital(otherWord) {
+      if ShortWords.isCertain(otherWord, in: alternative.language) {
         return .replace(replacement: other, deleteCount: strokes.count, targetLayoutID: alternative.id)
       }
     }

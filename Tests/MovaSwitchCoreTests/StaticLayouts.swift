@@ -1,6 +1,6 @@
 // Key tables measured with UCKeyTranslate on macOS 14.5 (ANSI keyboard type of
-// the build machine). They serve as test fixtures; at runtime
-// KeyMap.fromInputSource reads the live layout instead.
+// the build machine). At runtime the app reads the live layouts instead.
+@testable import MovaSwitchCore
 
 extension KeyMap {
   public static let abc = KeyMap(id: "com.apple.keylayout.ABC", language: .english, table: [

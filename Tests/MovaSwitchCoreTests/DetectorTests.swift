@@ -1,19 +1,6 @@
 import Testing
 @testable import MovaSwitchCore
 
-/// Turns text into the key presses that type it in a layout, so cases read as words.
-private func strokes(_ text: String, in map: KeyMap) -> [KeyStroke] {
-  text.map { character in
-    for code in UInt16(0)...50 {
-      for shift in [false, true] where map.character(for: KeyStroke(keyCode: code, shift: shift)) == String(character) {
-        return KeyStroke(keyCode: code, shift: shift)
-      }
-    }
-    Issue.record("\(character) is not on \(map.id)")
-    return KeyStroke(keyCode: 999)
-  }
-}
-
 private let lexicon = SetLexicon(
   english: ["hello", "world", "git", "ok", "don't", "the", "word", "layout"],
   ukrainian: ["привіт", "слово", "добрий", "хліб", "їжак", "пʼять", "варіант", "завдання", "жовтий", "європа", "ґанок", "еру", "і", "и", "так", "ще"]
@@ -71,6 +58,8 @@ struct DetectorTests {
     Case(typed: "github.com/x", current: .abc, alternative: .ukrainianPC, expected: nil),
     Case(typed: "a.b", current: .abc, alternative: .ukrainianPC, expected: nil),
     Case(typed: "WT", current: .abc, alternative: .ukrainianPC, expected: nil),
+    Case(typed: "DB", current: .abc, alternative: .ukrainianPC, expected: nil),
+    Case(typed: "dB", current: .abc, alternative: .ukrainianPC, expected: nil),
     // "ok" is a word as typed, so its Ukrainian rendering "щл" is never considered.
     Case(typed: "ok", current: .abc, alternative: .ukrainianPC, expected: nil),
   ]

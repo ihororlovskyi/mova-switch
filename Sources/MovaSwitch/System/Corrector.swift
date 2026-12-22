@@ -8,6 +8,7 @@ final class Corrector {
   private let settings: Settings
   private let lexicon = SpellCheckerLexicon()
   private var held = HeldWords()
+  private var areDictionariesReady = false
   private(set) var correctionCount = 0
   var onCorrection: (() -> Void)?
 
@@ -15,8 +16,15 @@ final class Corrector {
     self.settings = settings
   }
 
-  func wordFinished(_ strokes: [KeyStroke]) {
-    guard settings.isEnabled, Permissions.canPost, !IsSecureEventInputEnabled(),
+  /// Languages whose spell-checker dictionary is not on this Mac; fixes are off until it is.
+  var missingDictionaries: [Language] {
+    [.english, .ukrainian].filter { !lexicon.isReady(for: $0) }
+  }
+
+  func wordFinished(_ strokes: [KeyStroke], typedIn app: pid_t?) {
+    areDictionariesReady = areDictionariesReady || missingDictionaries.isEmpty
+    guard settings.isEnabled, areDictionariesReady, Permissions.canPost, !IsSecureEventInputEnabled(),
+          app == KeyboardMonitor.activeApp,
           let current = InputSources.current(),
           let alternative = InputSources.alternative(to: current.keyMap.language) else {
       held.reset()

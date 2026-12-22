@@ -9,12 +9,21 @@ set -e
 PROJECT_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 NAME="MovaSwitch"
 APP="/Applications/$NAME.app"
+STAGED="/Applications/.$NAME.app.new"
 BUILD="$PROJECT_ROOT/build/$NAME.app"
 BUNDLE_ID="com.ihororlovskyi.mova-switch"
 
 # The signature hash: equal hashes mean the same build.
 code_hash() {
   codesign -dvvv "$1" 2>&1 | sed -n 's/^CDHash=//p'
+}
+
+# Stops when the path holds another app with the same name.
+check_owner() {
+  if [ -e "$APP" ] && [ "$(plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist" 2>/dev/null)" != "$BUNDLE_ID" ]; then
+    echo "$APP is not this app; nothing was changed." >&2
+    exit 1
+  fi
 }
 
 reset_permissions() {
@@ -24,6 +33,7 @@ reset_permissions() {
 }
 
 install_app() {
+  check_owner
   if ! command -v xcodegen >/dev/null 2>&1; then
     echo "XcodeGen is required: brew install xcodegen" >&2
     exit 1
@@ -35,9 +45,12 @@ install_app() {
     return
   fi
 
+  # Copy first: a failed copy leaves the installed app in place.
+  rm -rf "$STAGED"
+  ditto "$BUILD" "$STAGED"
   pkill -x "$NAME" 2>/dev/null || true
   rm -rf "$APP"
-  ditto "$BUILD" "$APP"
+  mv "$STAGED" "$APP"
   # A new build has a new ad-hoc signature, so the old permissions no longer apply.
   reset_permissions
   open "$APP"
@@ -54,6 +67,7 @@ case "${1:-install}" in
     exec "$PROJECT_ROOT/install.sh" install
     ;;
   uninstall)
+    check_owner
     pkill -x "$NAME" 2>/dev/null || true
     rm -rf "$APP"
     defaults delete "$BUNDLE_ID" >/dev/null 2>&1 || true
