@@ -14,3 +14,4 @@ First prototype.
 4. Word replacement with synthetic key events and input source switching.
 5. Short words the dictionary misjudges (`wt` -> `це`, `еру` -> `the`) are fixed;
    single letters and ambiguous words are fixed together with the next word.
+6. Temporary app icon and `install.sh` with `install`, `update` and `uninstall`.

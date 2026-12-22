@@ -34,6 +34,36 @@ lives only in memory until the next Space (a short ambiguous word until the word
 after it is judged), nothing is written to disk or logs,
 and the app makes no network requests.
 
+## Install
+
+The repository is private and has no releases yet, so the script builds the app from
+a clone:
+
+```sh
+git clone git@github.com:ihororlovskyi/mova-switch.git
+cd mova-switch
+./install.sh
+```
+
+It needs Xcode 16 and XcodeGen (`brew install xcodegen`). Then allow the app as described
+in [Permissions](#permissions).
+
+## Update
+
+```sh
+./install.sh update
+```
+
+It pulls the current branch and reinstalls the app only when the build has changed.
+
+## Uninstall
+
+```sh
+./install.sh uninstall
+```
+
+This also removes the settings and the permissions.
+
 ## Build
 
 Requires Xcode 16 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
@@ -55,8 +85,9 @@ the menu bar, choose **Open Privacy Settings...**, switch mova-switch on in both
 lists, then quit and reopen it. The menu shows the state of each permission.
 
 The build is ad-hoc signed, so macOS ties the permission to this exact build.
-After a rebuild, remove mova-switch from both lists with the minus button and add
-it again, or reset it:
+`install.sh` resets the permissions when it installs a changed build, so allow the app
+again after an update. For a build you opened by hand, remove mova-switch from both
+lists with the minus button and add it again, or reset it:
 
 ```sh
 tccutil reset ListenEvent com.ihororlovskyi.mova-switch
