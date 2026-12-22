@@ -95,6 +95,13 @@ struct DetectorTests {
     #expect(decision == .replace(replacement: "ПРИВІТ", deleteCount: 6, targetLayoutID: KeyMap.ukrainianPC.id))
   }
 
+  @Test func deadKeyKeepsWord() {
+    let map = KeyMap(id: "dead", language: .english, table: [0: ("a", ""), 1: ("", "S")])
+    #expect(map.render([KeyStroke(keyCode: 0)]) == "a")
+    #expect(map.render([KeyStroke(keyCode: 0, shift: true)]) == nil)
+    #expect(map.render([KeyStroke(keyCode: 1)]) == nil)
+  }
+
   @Test func unmappedKeyKeepsWord() {
     let decision = Detector.decide(
       strokes: [KeyStroke(keyCode: 5), KeyStroke(keyCode: 200)],

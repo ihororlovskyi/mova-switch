@@ -43,15 +43,17 @@ public struct KeyMap: Sendable {
     self.table = table.mapValues { (plain: $0.0, shifted: $0.1) }
   }
 
-  /// The character the key types in this layout, or nil for keys outside the table.
+  /// The character the key types in this layout, or nil for dead keys and keys outside the table.
   /// Caps Lock inverts Shift for letter keys only, as macOS layouts do.
   public func character(for stroke: KeyStroke) -> String? {
-    guard let entry = table[stroke.keyCode], !entry.plain.isEmpty else { return nil }
+    guard let entry = table[stroke.keyCode] else { return nil }
     var shifted = stroke.shift
-    if stroke.capsLock, entry.plain.unicodeScalars.allSatisfy({ language.isLetter($0) }) {
+    if stroke.capsLock, !entry.plain.isEmpty, entry.plain.unicodeScalars.allSatisfy({ language.isLetter($0) }) {
       shifted.toggle()
     }
-    return shifted ? entry.shifted : entry.plain
+    let character = shifted ? entry.shifted : entry.plain
+    // The number of key presses is the number of characters to delete.
+    return character.count == 1 ? character : nil
   }
 
   /// The text a sequence of key presses types in this layout, or nil when a key is unmapped.

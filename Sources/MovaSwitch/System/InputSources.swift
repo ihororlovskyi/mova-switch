@@ -75,13 +75,14 @@ enum InputSources {
     return KeyMap(id: id, language: language, table: table)
   }
 
+  /// Empty for a dead key: words with one are left alone.
   private static func translate(_ layout: UnsafePointer<UCKeyboardLayout>, _ code: UInt16, _ modifiers: UInt32) -> String {
     var deadKeyState: UInt32 = 0
     var length = 0
     var chars = [UniChar](repeating: 0, count: 4)
     let status = UCKeyTranslate(
       layout, code, UInt16(kUCKeyActionDown), modifiers, UInt32(LMGetKbdType()),
-      OptionBits(kUCKeyTranslateNoDeadKeysBit), &deadKeyState, chars.count, &length, &chars
+      0, &deadKeyState, chars.count, &length, &chars
     )
     return status == noErr ? String(utf16CodeUnits: chars, count: length) : ""
   }

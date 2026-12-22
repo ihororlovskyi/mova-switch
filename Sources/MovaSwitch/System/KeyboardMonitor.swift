@@ -174,7 +174,10 @@ final class KeyboardMonitor {
         interrupt()
         return
       }
-      onWord(word) { inputCount.withLock { $0 } == input.number && Self.activeApp == activeApp }
+      onWord(word) {
+        inputCount.withLock { $0 } == input.number && Self.activeApp == activeApp
+          && ContinuousClock.now - input.time < Self.maxDelay
+      }
     case Self.delete:
       buffer.deleteLast()
       if buffer.isBroken { breakWord() }
