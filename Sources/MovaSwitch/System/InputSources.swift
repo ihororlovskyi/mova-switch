@@ -17,6 +17,11 @@ enum InputSources {
     return layout(for: source)
   }
 
+  static func currentID() -> String? {
+    guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue() else { return nil }
+    return string(source, kTISPropertyInputSourceID)
+  }
+
   /// First enabled keyboard layout of the other language.
   static func alternative(to language: Language) -> Layout? {
     let filter = [

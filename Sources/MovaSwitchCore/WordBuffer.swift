@@ -7,6 +7,8 @@ public struct WordBuffer {
 
   public init() {}
 
+  public var isEmpty: Bool { strokes.isEmpty }
+
   public mutating func append(_ stroke: KeyStroke) {
     guard !isBroken else { return }
     strokes.append(stroke)

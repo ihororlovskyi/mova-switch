@@ -23,6 +23,7 @@ final class KeyboardMonitor {
     let isRepeat: Bool
     /// How many key presses and clicks there were, this one included.
     let number: Int
+    let time = ContinuousClock.now
   }
 
   private let onWord: WordHandler
@@ -30,10 +31,13 @@ final class KeyboardMonitor {
   private var tap: CFMachPort?
   private var buffer = WordBuffer()
   private var app: pid_t?
+  private var layoutID: String?
   private let inputCount = OSAllocatedUnfairLock(initialState: 0)
 
   private static let space: UInt16 = 49
   private static let delete: UInt16 = 51
+  /// Input handled later than this may belong to an app that is no longer active.
+  private static let maxDelay = Duration.milliseconds(300)
   /// Return, Tab, Escape, keypad Enter: the next key starts a new word.
   private static let boundaryKeys: Set<UInt16> = [36, 48, 53, 76]
   /// Keys whose characters can be part of a word in either layout (letters,
@@ -99,6 +103,7 @@ final class KeyboardMonitor {
   }
 
   private func handle(_ input: Input) {
+    if ContinuousClock.now - input.time > Self.maxDelay { breakWord() }
     switch input.type {
     case .tapDisabledByTimeout, .tapDisabledByUserInput:
       breakWord()
@@ -117,6 +122,12 @@ final class KeyboardMonitor {
     if activeApp != app {
       app = activeApp
       interrupt()
+    }
+    let currentLayoutID = InputSources.currentID()
+    if currentLayoutID != layoutID {
+      layoutID = currentLayoutID
+      // Switched inside a word: its keys belong to two layouts.
+      if buffer.isEmpty, !buffer.isBroken { interrupt() } else { breakWord() }
     }
     let flags = input.flags
     let keyCode = input.keyCode

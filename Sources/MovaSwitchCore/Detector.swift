@@ -44,10 +44,12 @@ public enum Detector {
     // Judged as typed: in the other layout a capital may turn into punctuation.
     if hasInnerCapital(typed) { return .keep(.mixedCase) }
 
+    let typedCore = trimmedToLetters(typed, language: current.language)
     let otherWord = coreAllowingTrailingPunctuation(other, language: alternative.language)
     // A single capital starts a sentence; longer all-caps words may be abbreviations.
     if let otherWord, !hasInnerCapital(otherWord),
-       otherWord.count == 1 || otherWord != otherWord.uppercased() {
+       otherWord.count == 1 || otherWord != otherWord.uppercased(),
+       typedCore.count <= 1 || typedCore != typedCore.uppercased() {
       if ShortWords.isAmbiguous(otherWord, in: alternative.language) {
         return .hold(replacement: other)
       }
@@ -57,7 +59,6 @@ public enum Detector {
     }
 
     // Any other word that is fine as typed stays, whatever the other layout would give.
-    let typedCore = trimmedToLetters(typed, language: current.language)
     if isWordShape(typedCore, language: current.language),
        lexicon.isWord(typedCore, in: current.language) {
       return .keep(.validInCurrentLayout)

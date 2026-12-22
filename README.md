@@ -26,7 +26,8 @@ Status: prototype 0.0.1. Apple Silicon, macOS 14 or later.
 5. Words with digits, camelCase and short all-caps words (abbreviations) are left
    alone. So is a word whose beginning the app did not see: after an arrow key, a
    held key, the number pad or Backspace into earlier text it waits for the next
-   word. Switching to another app drops everything collected.
+   word. Switching to another app drops everything collected, and so does switching
+   the layout in the middle of a word.
 6. When you are already typing the next word before a fix is ready, both are fixed
    together. A click, an arrow key or Backspace in between cancels the fix.
 7. Nothing happens while macOS Secure Input is on (password fields).
@@ -117,7 +118,10 @@ tccutil reset Accessibility com.ihororlovskyi.mova-switch
    press is not noticed.
 6. An English word with `:` typed in Ukrainian (`руддщЖ`) looks like mixed case and
    stays.
-7. Apps that read the key code instead of the Unicode string of a synthetic
+7. MovaSwitch deletes as many characters as you typed. If macOS autocorrection or a
+   text replacement changes the word on the same Space, the fix can take a neighbouring
+   character: turn off **Correct spelling automatically** in System Settings > Keyboard.
+8. Apps that read the key code instead of the Unicode string of a synthetic
    event may receive wrong characters.
 
 ## License
