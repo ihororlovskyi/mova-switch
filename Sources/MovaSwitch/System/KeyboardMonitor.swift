@@ -1,6 +1,7 @@
 import AppKit
 import CoreGraphics
 import MovaSwitchCore
+import os
 
 /// Marks events this app posts so its own tap ignores them.
 let syntheticEventMarker: Int64 = 0x6D6F_7661 // "mova"
@@ -8,16 +9,28 @@ let syntheticEventMarker: Int64 = 0x6D6F_7661 // "mova"
 /// Listen-only session event tap that collects the key presses of the current
 /// word and hands them over on Space. The buffer lives only in memory and is dropped at
 /// every boundary; nothing is logged or stored.
+///
+/// The tap has a thread of its own that only counts the input and passes it on, so
+/// input that arrives while a word is being judged on the main thread is noticed.
 final class KeyboardMonitor {
-  /// The closure tells whether the caret is still right after the word.
-  typealias WordHandler = ([KeyStroke], @escaping () -> Bool) -> Void
+  /// The closure tells whether the caret is still right after the word and its Space.
+  typealias WordHandler = ([KeyStroke], () -> Bool) -> Void
+
+  private struct Input {
+    let type: CGEventType
+    let keyCode: UInt16
+    let flags: CGEventFlags
+    let isRepeat: Bool
+    /// How many key presses and clicks there were, this one included.
+    let number: Int
+  }
 
   private let onWord: WordHandler
   private let onInterruption: () -> Void
   private var tap: CFMachPort?
   private var buffer = WordBuffer()
   private var app: pid_t?
-  private var interruptionCount = 0
+  private let inputCount = OSAllocatedUnfairLock(initialState: 0)
 
   private static let space: UInt16 = 49
   private static let delete: UInt16 = 51
@@ -44,6 +57,7 @@ final class KeyboardMonitor {
     let mask = (1 << CGEventType.keyDown.rawValue)
       | (1 << CGEventType.leftMouseDown.rawValue)
       | (1 << CGEventType.rightMouseDown.rawValue)
+      | (1 << CGEventType.otherMouseDown.rawValue)
     let info = Unmanaged.passUnretained(self).toOpaque()
     guard let port = CGEvent.tapCreate(
       tap: .cgSessionEventTap,
@@ -52,7 +66,7 @@ final class KeyboardMonitor {
       eventsOfInterest: CGEventMask(mask),
       callback: { _, type, event, info in
         if let info {
-          Unmanaged<KeyboardMonitor>.fromOpaque(info).takeUnretainedValue().handle(type, event)
+          Unmanaged<KeyboardMonitor>.fromOpaque(info).takeUnretainedValue().receive(type, event)
         }
         return Unmanaged.passUnretained(event)
       },
@@ -60,33 +74,52 @@ final class KeyboardMonitor {
     ) else { return }
     tap = port
     let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, port, 0)
-    CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
     CGEvent.tapEnable(tap: port, enable: true)
+    Thread.detachNewThread {
+      CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
+      CFRunLoopRun()
+    }
   }
 
-  private func handle(_ type: CGEventType, _ event: CGEvent) {
-    switch type {
+  /// Runs on the tap's thread.
+  private func receive(_ type: CGEventType, _ event: CGEvent) {
+    if event.getIntegerValueField(.eventSourceUserData) == syntheticEventMarker { return }
+    let number = inputCount.withLock { count in
+      count += 1
+      return count
+    }
+    let input = Input(
+      type: type,
+      keyCode: UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode)),
+      flags: event.flags,
+      isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
+      number: number
+    )
+    DispatchQueue.main.async { self.handle(input) }
+  }
+
+  private func handle(_ input: Input) {
+    switch input.type {
     case .tapDisabledByTimeout, .tapDisabledByUserInput:
       breakWord()
       if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
-    case .leftMouseDown, .rightMouseDown:
+    case .leftMouseDown, .rightMouseDown, .otherMouseDown:
       interrupt()
     case .keyDown:
-      handleKey(event)
+      handleKey(input)
     default:
       break
     }
   }
 
-  private func handleKey(_ event: CGEvent) {
-    if event.getIntegerValueField(.eventSourceUserData) == syntheticEventMarker { return }
+  private func handleKey(_ input: Input) {
     let activeApp = Self.activeApp
     if activeApp != app {
       app = activeApp
       interrupt()
     }
-    let flags = event.flags
-    let keyCode = UInt16(event.getIntegerValueField(.keyboardEventKeycode))
+    let flags = input.flags
+    let keyCode = input.keyCode
     if flags.contains(.maskCommand) || flags.contains(.maskControl) || Self.boundaryKeys.contains(keyCode) {
       interrupt()
       return
@@ -102,15 +135,11 @@ final class KeyboardMonitor {
         interrupt()
         return
       }
-      // Leave the tap callback first so the Space reaches the app before the fix.
-      let count = interruptionCount
-      DispatchQueue.main.async { [weak self] in
-        self?.onWord(word) { self?.interruptionCount == count && Self.activeApp == activeApp }
-      }
+      onWord(word) { inputCount.withLock { $0 } == input.number && Self.activeApp == activeApp }
     case Self.delete:
       buffer.deleteLast()
       if buffer.isBroken { breakWord() }
-    case let code where Self.wordKeys.contains(code) && event.getIntegerValueField(.keyboardEventAutorepeat) == 0:
+    case let code where Self.wordKeys.contains(code) && !input.isRepeat:
       buffer.append(KeyStroke(
         keyCode: code,
         shift: flags.contains(.maskShift),
@@ -122,12 +151,10 @@ final class KeyboardMonitor {
     }
   }
 
-  /// A new word starts here; earlier text is out of reach. Queued like onWord so
-  /// both arrive in typing order.
+  /// A new word starts here; earlier text is out of reach.
   private func interrupt() {
     buffer.reset()
-    interruptionCount += 1
-    DispatchQueue.main.async { [onInterruption] in onInterruption() }
+    onInterruption()
   }
 
   private func breakWord() {

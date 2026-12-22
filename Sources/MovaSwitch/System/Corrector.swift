@@ -8,7 +8,6 @@ final class Corrector {
   private let settings: Settings
   private let lexicon = SpellCheckerLexicon()
   private var held = HeldWords()
-  private var areDictionariesReady = false
   private(set) var correctionCount = 0
   var onCorrection: (() -> Void)?
 
@@ -22,8 +21,7 @@ final class Corrector {
   }
 
   func wordFinished(_ strokes: [KeyStroke], isCaretInPlace: () -> Bool) {
-    areDictionariesReady = areDictionariesReady || missingDictionaries.isEmpty
-    guard settings.isEnabled, areDictionariesReady, Permissions.canPost,
+    guard settings.isEnabled, Permissions.canPost, missingDictionaries.isEmpty,
           let current = InputSources.current(),
           let alternative = InputSources.alternative(to: current.keyMap.language) else {
       held.reset()
@@ -39,9 +37,13 @@ final class Corrector {
       strokeCount: strokes.count,
       currentLayoutID: current.keyMap.id
     )
-    guard case let .replace(replacement, deleteCount, _) = decision else { return }
-    // Checked last: the dictionaries take time, and Backspace elsewhere deletes other text.
-    guard isCaretInPlace(), !IsSecureEventInputEnabled() else { return }
+    guard case let .replace(replacement, deleteCount, _) = decision, !IsSecureEventInputEnabled() else { return }
+    // Checked last, since the dictionaries take time. When the next word is already being
+    // typed, this one waits for it; any other input resets the held words.
+    guard isCaretInPlace() else {
+      _ = held.resolve(.hold(replacement: replacement), strokeCount: deleteCount, currentLayoutID: current.keyMap.id)
+      return
+    }
     // The Space that ended the word is already in the text: delete it too and type it again.
     Typist.retype(deleteCount: deleteCount + 1, text: replacement + " ")
     InputSources.select(alternative)

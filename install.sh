@@ -26,6 +26,16 @@ check_owner() {
   fi
 }
 
+# The staging folder is also the lock: mkdir fails while another run holds it.
+lock() {
+  if ! mkdir "$STAGING"; then
+    echo "Another install or uninstall is running. If not, remove $STAGING and try again." >&2
+    exit 1
+  fi
+  trap 'rm -rf "$STAGING"' EXIT
+  trap 'exit 1' HUP INT TERM
+}
+
 reset_permissions() {
   for SERVICE in ListenEvent PostEvent Accessibility; do
     tccutil reset "$SERVICE" "$BUNDLE_ID" >/dev/null 2>&1 || true
@@ -38,13 +48,7 @@ install_app() {
     echo "XcodeGen is required: brew install xcodegen" >&2
     exit 1
   fi
-  # The folder is also the lock: mkdir fails while another install runs.
-  if ! mkdir "$STAGING"; then
-    echo "Another install is running. If not, remove $STAGING and try again." >&2
-    exit 1
-  fi
-  trap 'rm -rf "$STAGING"' EXIT
-  trap 'exit 1' HUP INT TERM
+  lock
   "$PROJECT_ROOT/scripts/build-app.sh"
 
   if [ -d "$APP" ] && [ "$(code_hash "$APP")" = "$(code_hash "$BUILD")" ]; then
@@ -74,6 +78,7 @@ case "${1:-install}" in
     exec "$PROJECT_ROOT/install.sh" install
     ;;
   uninstall)
+    lock
     check_owner
     pkill -x "$NAME" 2>/dev/null || true
     rm -rf "$APP"
