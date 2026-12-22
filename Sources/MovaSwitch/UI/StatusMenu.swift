@@ -12,7 +12,7 @@ final class StatusMenu: NSObject {
     self.corrector = corrector
     self.onPermissionRequest = onPermissionRequest
     super.init()
-    item.button?.image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "mova-switch")
+    item.button?.image = NSImage(systemSymbolName: "keyboard", accessibilityDescription: "MovaSwitch")
     corrector.onCorrection = { [weak self] in self?.rebuild() }
     rebuild()
   }
@@ -25,7 +25,7 @@ final class StatusMenu: NSObject {
   private func rebuild() {
     let menu = NSMenu()
     let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-    menu.addItem(disabled("mova-switch \(version)"))
+    menu.addItem(disabled("MovaSwitch \(version)"))
     menu.addItem(.separator())
 
     let enabled = NSMenuItem(title: "Enabled", action: #selector(toggleEnabled), keyEquivalent: "")
@@ -43,14 +43,14 @@ final class StatusMenu: NSObject {
       menu.addItem(disabled("Keyboard tap not running - quit and reopen"))
     }
     if !listen || !post {
-      menu.addItem(disabled("Allow mova-switch in both lists in System Settings"))
+      menu.addItem(disabled("Allow MovaSwitch in both lists in System Settings"))
       menu.addItem(disabled("> Privacy & Security, then reopen the app"))
       let grant = NSMenuItem(title: "Open Privacy Settings...", action: #selector(requestPermissions), keyEquivalent: "")
       grant.target = self
       menu.addItem(grant)
     }
     menu.addItem(.separator())
-    menu.addItem(NSMenuItem(title: "Quit mova-switch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+    menu.addItem(NSMenuItem(title: "Quit MovaSwitch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
     item.menu = menu
   }
 

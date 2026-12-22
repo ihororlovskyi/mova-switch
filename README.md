@@ -2,7 +2,7 @@
 
 A tiny macOS menu bar app that fixes words typed in the wrong keyboard layout,
 English <-> Ukrainian. Type `ghbdsn` with the English layout on and press Space:
-mova-switch replaces it with `привіт` and switches the input source to Ukrainian.
+MovaSwitch replaces it with `привіт` and switches the input source to Ukrainian.
 Type `руддщ` in Ukrainian and you get `hello`.
 
 Status: prototype 0.0.1. Apple Silicon, macOS 14 or later.
@@ -17,7 +17,7 @@ Status: prototype 0.0.1. Apple Silicon, macOS 14 or later.
    work, including х ї ж є б ю ґ and the apostrophe on punctuation keys).
 3. If the word as typed is in the macOS spell-checker dictionary of the current
    language, it stays. Otherwise, if the other rendering is a dictionary word of
-   the other language, mova-switch deletes the word with synthetic Backspace
+   the other language, MovaSwitch deletes the word with synthetic Backspace
    presses, types the corrected word and switches the layout.
 4. Some short words read as a word in both layouts: `wt` (`це`) is in the English
    dictionary. The common unambiguous ones are fixed at once. Single letters and
@@ -29,7 +29,7 @@ Status: prototype 0.0.1. Apple Silicon, macOS 14 or later.
 
 ## Privacy
 
-mova-switch sees every key press, so it is built to forget them: the current word
+MovaSwitch sees every key press, so it is built to forget them: the current word
 lives only in memory until the next Space (a short ambiguous word until the word
 after it is judged), nothing is written to disk or logs,
 and the app makes no network requests.
@@ -70,23 +70,23 @@ Requires Xcode 16 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```sh
 scripts/test.sh       # detector unit tests
-scripts/build-app.sh  # ad-hoc signed build/mova-switch.app
+scripts/build-app.sh  # ad-hoc signed build/MovaSwitch.app
 ```
 
 ## Permissions
 
-mova-switch needs two permissions in System Settings > Privacy & Security:
+MovaSwitch needs two permissions in System Settings > Privacy & Security:
 
 1. **Input Monitoring** - to see key presses.
 2. **Accessibility** - to type the corrected word.
 
-Open the app (Finder or `open build/mova-switch.app`), click the keyboard icon in
-the menu bar, choose **Open Privacy Settings...**, switch mova-switch on in both
+Open the app (Finder or `open build/MovaSwitch.app`), click the keyboard icon in
+the menu bar, choose **Open Privacy Settings...**, switch MovaSwitch on in both
 lists, then quit and reopen it. The menu shows the state of each permission.
 
 The build is ad-hoc signed, so macOS ties the permission to this exact build.
 `install.sh` resets the permissions when it installs a changed build, so allow the app
-again after an update. For a build you opened by hand, remove mova-switch from both
+again after an update. For a build you opened by hand, remove MovaSwitch from both
 lists with the minus button and add it again, or reset it:
 
 ```sh

@@ -42,7 +42,7 @@ targets:
         embed: true
     settings:
       base:
-        PRODUCT_NAME: mova-switch
+        PRODUCT_NAME: MovaSwitch
         PRODUCT_BUNDLE_IDENTIFIER: com.ihororlovskyi.mova-switch
         INFOPLIST_FILE: Sources/MovaSwitch/App/Info.plist
         GENERATE_INFOPLIST_FILE: "NO"

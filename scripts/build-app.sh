@@ -1,10 +1,10 @@
 #!/bin/sh
-# Builds an ad-hoc signed Release app into build/mova-switch.app.
+# Builds an ad-hoc signed Release app into build/MovaSwitch.app.
 set -e
 
 PROJECT_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 DERIVED="$PROJECT_ROOT/build/DerivedData"
-OUTPUT="$PROJECT_ROOT/build/mova-switch.app"
+OUTPUT="$PROJECT_ROOT/build/MovaSwitch.app"
 
 xcodegen generate --spec "$PROJECT_ROOT/project.yml" --project "$PROJECT_ROOT" --quiet
 xcodebuild build \
@@ -16,6 +16,6 @@ xcodebuild build \
   -quiet
 
 rm -rf "$OUTPUT"
-cp -R "$DERIVED/Build/Products/Release/mova-switch.app" "$OUTPUT"
+cp -R "$DERIVED/Build/Products/Release/MovaSwitch.app" "$OUTPUT"
 codesign --force --deep --sign - "$OUTPUT"
 echo "$OUTPUT"

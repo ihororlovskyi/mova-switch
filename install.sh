@@ -1,5 +1,5 @@
 #!/usr/bin/env sh
-# Builds mova-switch from this clone and installs, updates, or removes it in /Applications.
+# Builds MovaSwitch from this clone and installs, updates, or removes it in /Applications.
 #
 #   ./install.sh [install]    build the current checkout and install it
 #   ./install.sh update       pull the current branch, then install
@@ -7,7 +7,7 @@
 set -e
 
 PROJECT_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-NAME="mova-switch"
+NAME="MovaSwitch"
 APP="/Applications/$NAME.app"
 BUILD="$PROJECT_ROOT/build/$NAME.app"
 BUNDLE_ID="com.ihororlovskyi.mova-switch"
