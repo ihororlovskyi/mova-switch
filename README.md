@@ -30,7 +30,8 @@ Status: prototype 0.0.1. Apple Silicon, macOS 14 or later.
    the layout in the middle of a word.
 6. When you are already typing the next word before a fix is ready, both are fixed
    together. A click, an arrow key or Backspace in between cancels the fix.
-7. Nothing happens while macOS Secure Input is on (password fields).
+7. Nothing happens while macOS Secure Input is on (password fields). It and a pause of
+   10 seconds drop everything collected.
 8. Fixes stay off until both the English and the Ukrainian spelling dictionaries are
    on the Mac; the menu names the missing one. macOS downloads the dictionary after
    the language is added in System Settings > Keyboard > Text Input > Edit > Spelling.

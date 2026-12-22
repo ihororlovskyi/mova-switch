@@ -1,4 +1,5 @@
 import AppKit
+import Carbon
 import CoreGraphics
 import MovaSwitchCore
 import os
@@ -32,12 +33,16 @@ final class KeyboardMonitor {
   private var buffer = WordBuffer()
   private var app: pid_t?
   private var layoutID: String?
+  private var watchdog: Timer?
+  private var lastKeyTime = ContinuousClock.now
   private let inputCount = OSAllocatedUnfairLock(initialState: 0)
 
   private static let space: UInt16 = 49
   private static let delete: UInt16 = 51
   /// Input handled later than this may belong to an app that is no longer active.
   private static let maxDelay = Duration.milliseconds(300)
+  /// A word or held words left alone for longer are forgotten.
+  private static let maxPause = Duration.seconds(10)
   /// Return, Tab, Escape, keypad Enter: the next key starts a new word.
   private static let boundaryKeys: Set<UInt16> = [36, 48, 53, 76]
   /// Keys whose characters can be part of a word in either layout (letters,
@@ -117,7 +122,25 @@ final class KeyboardMonitor {
     }
   }
 
+  /// Keys typed under Secure Input never reach the tap, so what was collected before it
+  /// is no longer right before the caret. Runs only while someone is typing.
+  private func startWatchdog() {
+    guard watchdog == nil else { return }
+    watchdog = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] timer in
+      guard let self else { return timer.invalidate() }
+      let isIdle = ContinuousClock.now - lastKeyTime > Self.maxPause
+      guard isIdle || IsSecureEventInputEnabled() else { return }
+      if buffer.isEmpty, !buffer.isBroken { interrupt() } else { breakWord() }
+      if isIdle {
+        timer.invalidate()
+        watchdog = nil
+      }
+    }
+  }
+
   private func handleKey(_ input: Input) {
+    lastKeyTime = input.time
+    startWatchdog()
     let activeApp = Self.activeApp
     if activeApp != app {
       app = activeApp

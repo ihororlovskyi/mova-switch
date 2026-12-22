@@ -26,13 +26,21 @@ check_owner() {
   fi
 }
 
+# An install cut off halfway puts the previous app back.
+clean_up() {
+  if [ ! -e "$APP" ] && [ -e "$STAGING/previous.app" ]; then
+    mv "$STAGING/previous.app" "$APP"
+  fi
+  rm -rf "$STAGING"
+}
+
 # The staging folder is also the lock: mkdir fails while another run holds it.
 lock() {
   if ! mkdir "$STAGING"; then
     echo "Another install or uninstall is running. If not, remove $STAGING and try again." >&2
     exit 1
   fi
-  trap 'rm -rf "$STAGING"' EXIT
+  trap clean_up EXIT
   trap 'exit 1' HUP INT TERM
 }
 
@@ -60,7 +68,9 @@ install_app() {
   ditto "$BUILD" "$STAGING/$NAME.app"
   check_owner
   pkill -x "$NAME" 2>/dev/null || true
-  rm -rf "$APP"
+  if [ -e "$APP" ]; then
+    mv "$APP" "$STAGING/previous.app"
+  fi
   mv "$STAGING/$NAME.app" "$APP"
   # A new build has a new ad-hoc signature, so the old permissions no longer apply.
   reset_permissions
