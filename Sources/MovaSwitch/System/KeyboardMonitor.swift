@@ -182,11 +182,17 @@ final class KeyboardMonitor {
       buffer.deleteLast()
       if buffer.isBroken { breakWord() }
     case let code where Self.wordKeys.contains(code) && !input.isRepeat:
-      buffer.append(KeyStroke(
+      let stroke = KeyStroke(
         keyCode: code,
         shift: flags.contains(.maskShift),
         capsLock: flags.contains(.maskAlphaShift)
-      ))
+      )
+      // A dead key types nothing by itself, so presses and characters stop matching.
+      if InputSources.current()?.keyMap.character(for: stroke) == nil {
+        breakWord()
+      } else {
+        buffer.append(stroke)
+      }
     default:
       // Held keys, the number pad and arrows: the word on screen is not the one collected.
       breakWord()
