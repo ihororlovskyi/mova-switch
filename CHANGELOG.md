@@ -1,0 +1,14 @@
+# Changelog
+
+## 0.0.1 - 2026-12-13
+
+First prototype.
+
+### Added
+
+1. Menu bar app with an Enabled toggle, a correction counter, permission status
+   and a shortcut to the Privacy & Security settings.
+2. Listen-only keyboard event tap that collects the current word in memory.
+3. Pure wrong-layout detector for English and Ukrainian (Ukrainian and
+   Ukrainian-PC layouts) backed by the macOS spell checker.
+4. Word replacement with synthetic key events and input source switching.
