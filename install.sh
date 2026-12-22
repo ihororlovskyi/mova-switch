@@ -9,7 +9,7 @@ set -e
 PROJECT_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 NAME="MovaSwitch"
 APP="/Applications/$NAME.app"
-STAGED="/Applications/.$NAME.app.new"
+STAGING="/Applications/.$NAME.install"
 BUILD="$PROJECT_ROOT/build/$NAME.app"
 BUNDLE_ID="com.ihororlovskyi.mova-switch"
 
@@ -38,6 +38,13 @@ install_app() {
     echo "XcodeGen is required: brew install xcodegen" >&2
     exit 1
   fi
+  # The folder is also the lock: mkdir fails while another install runs.
+  if ! mkdir "$STAGING"; then
+    echo "Another install is running. If not, remove $STAGING and try again." >&2
+    exit 1
+  fi
+  trap 'rm -rf "$STAGING"' EXIT
+  trap 'exit 1' HUP INT TERM
   "$PROJECT_ROOT/scripts/build-app.sh"
 
   if [ -d "$APP" ] && [ "$(code_hash "$APP")" = "$(code_hash "$BUILD")" ]; then
@@ -46,11 +53,11 @@ install_app() {
   fi
 
   # Copy first: a failed copy leaves the installed app in place.
-  rm -rf "$STAGED"
-  ditto "$BUILD" "$STAGED"
+  ditto "$BUILD" "$STAGING/$NAME.app"
+  check_owner
   pkill -x "$NAME" 2>/dev/null || true
   rm -rf "$APP"
-  mv "$STAGED" "$APP"
+  mv "$STAGING/$NAME.app" "$APP"
   # A new build has a new ad-hoc signature, so the old permissions no longer apply.
   reset_permissions
   open "$APP"

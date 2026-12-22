@@ -59,6 +59,7 @@ struct DetectorTests {
     Case(typed: "a.b", current: .abc, alternative: .ukrainianPC, expected: nil),
     Case(typed: "WT", current: .abc, alternative: .ukrainianPC, expected: nil),
     Case(typed: "DB", current: .abc, alternative: .ukrainianPC, expected: nil),
+    Case(typed: "еруЖ", current: .ukrainianPC, alternative: .abc, expected: nil),
     Case(typed: "dB", current: .abc, alternative: .ukrainianPC, expected: nil),
     // "ok" is a word as typed, so its Ukrainian rendering "щл" is never considered.
     Case(typed: "ok", current: .abc, alternative: .ukrainianPC, expected: nil),

@@ -113,7 +113,9 @@ tccutil reset Accessibility com.ihororlovskyi.mova-switch
 5. After a click in the middle of a word, the part typed after the click is judged
    as a word of its own. A focus change inside one app without a click or a key
    press is not noticed.
-6. Apps that read the key code instead of the Unicode string of a synthetic
+6. An English word with `:` typed in Ukrainian (`руддщЖ`) looks like mixed case and
+   stays.
+7. Apps that read the key code instead of the Unicode string of a synthetic
    event may receive wrong characters.
 
 ## License

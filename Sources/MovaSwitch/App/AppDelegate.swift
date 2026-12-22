@@ -5,7 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
   private let settings = Settings()
   private lazy var corrector = Corrector(settings: settings)
   private lazy var monitor = KeyboardMonitor(
-    onWord: { [weak self] in self?.corrector.wordFinished($0, typedIn: $1) },
+    onWord: { [weak self] in self?.corrector.wordFinished($0, isCaretInPlace: $1) },
     onInterruption: { [weak self] in self?.corrector.typingInterrupted() }
   )
   private var statusMenu: StatusMenu?

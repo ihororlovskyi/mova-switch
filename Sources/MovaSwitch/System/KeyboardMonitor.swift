@@ -6,16 +6,18 @@ import MovaSwitchCore
 let syntheticEventMarker: Int64 = 0x6D6F_7661 // "mova"
 
 /// Listen-only session event tap that collects the key presses of the current
-/// word and hands them over on Space with the app they were typed in. The buffer
-/// lives only in memory and is dropped at every boundary; nothing is logged or stored.
+/// word and hands them over on Space. The buffer lives only in memory and is dropped at
+/// every boundary; nothing is logged or stored.
 final class KeyboardMonitor {
-  typealias WordHandler = ([KeyStroke], pid_t?) -> Void
+  /// The closure tells whether the caret is still right after the word.
+  typealias WordHandler = ([KeyStroke], @escaping () -> Bool) -> Void
 
   private let onWord: WordHandler
   private let onInterruption: () -> Void
   private var tap: CFMachPort?
   private var buffer = WordBuffer()
   private var app: pid_t?
+  private var interruptionCount = 0
 
   private static let space: UInt16 = 49
   private static let delete: UInt16 = 51
@@ -28,9 +30,12 @@ final class KeyboardMonitor {
   init(onWord: @escaping WordHandler, onInterruption: @escaping () -> Void) {
     self.onWord = onWord
     self.onInterruption = onInterruption
+    NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
+    ) { [weak self] _ in self?.interrupt() }
   }
 
-  static var activeApp: pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+  private static var activeApp: pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
 
   var isRunning: Bool { tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false }
 
@@ -86,6 +91,11 @@ final class KeyboardMonitor {
       interrupt()
       return
     }
+    if flags.contains(.maskAlternate) {
+      // Option-Space types a no-break space, other combinations a character or a caret move.
+      if keyCode == Self.space { interrupt() } else { breakWord() }
+      return
+    }
     switch keyCode {
     case Self.space:
       guard let word = buffer.finish() else {
@@ -93,9 +103,10 @@ final class KeyboardMonitor {
         return
       }
       // Leave the tap callback first so the Space reaches the app before the fix.
-      DispatchQueue.main.async { [onWord] in onWord(word, activeApp) }
-    case _ where flags.contains(.maskAlternate):
-      breakWord()
+      let count = interruptionCount
+      DispatchQueue.main.async { [weak self] in
+        self?.onWord(word) { self?.interruptionCount == count && Self.activeApp == activeApp }
+      }
     case Self.delete:
       buffer.deleteLast()
       if buffer.isBroken { breakWord() }
@@ -115,6 +126,7 @@ final class KeyboardMonitor {
   /// both arrive in typing order.
   private func interrupt() {
     buffer.reset()
+    interruptionCount += 1
     DispatchQueue.main.async { [onInterruption] in onInterruption() }
   }
 

@@ -41,6 +41,8 @@ public enum Detector {
     if typed.unicodeScalars.contains(where: { ("0"..."9").contains($0) }) {
       return .keep(.containsDigit)
     }
+    // Judged as typed: in the other layout a capital may turn into punctuation.
+    if hasInnerCapital(typed) { return .keep(.mixedCase) }
 
     let otherWord = coreAllowingTrailingPunctuation(other, language: alternative.language)
     // A single capital starts a sentence; longer all-caps words may be abbreviations.

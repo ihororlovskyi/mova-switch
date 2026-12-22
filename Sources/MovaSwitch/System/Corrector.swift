@@ -21,10 +21,9 @@ final class Corrector {
     [.english, .ukrainian].filter { !lexicon.isReady(for: $0) }
   }
 
-  func wordFinished(_ strokes: [KeyStroke], typedIn app: pid_t?) {
+  func wordFinished(_ strokes: [KeyStroke], isCaretInPlace: () -> Bool) {
     areDictionariesReady = areDictionariesReady || missingDictionaries.isEmpty
-    guard settings.isEnabled, areDictionariesReady, Permissions.canPost, !IsSecureEventInputEnabled(),
-          app == KeyboardMonitor.activeApp,
+    guard settings.isEnabled, areDictionariesReady, Permissions.canPost,
           let current = InputSources.current(),
           let alternative = InputSources.alternative(to: current.keyMap.language) else {
       held.reset()
@@ -41,6 +40,8 @@ final class Corrector {
       currentLayoutID: current.keyMap.id
     )
     guard case let .replace(replacement, deleteCount, _) = decision else { return }
+    // Checked last: the dictionaries take time, and Backspace elsewhere deletes other text.
+    guard isCaretInPlace(), !IsSecureEventInputEnabled() else { return }
     // The Space that ended the word is already in the text: delete it too and type it again.
     Typist.retype(deleteCount: deleteCount + 1, text: replacement + " ")
     InputSources.select(alternative)
