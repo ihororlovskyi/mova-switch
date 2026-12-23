@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.1 - 2026-12-13
+## 0.0.1 - 2026-12-23
 
 First prototype.
 
@@ -16,3 +16,4 @@ First prototype.
    single letters and ambiguous words are fixed together with the next word.
 6. Fixes stay off, with a line in the menu, while a spelling dictionary is missing.
 7. Temporary app icon and `install.sh` with `install`, `update` and `uninstall`.
+8. Homebrew cask and a release built from the version tag.

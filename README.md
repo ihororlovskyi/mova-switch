@@ -45,11 +45,32 @@ and the app makes no network requests.
 
 ## Install
 
-The repository is private and has no releases yet, so the script builds the app from
-a clone:
+### Homebrew (recommended)
 
 ```sh
-git clone git@github.com:ihororlovskyi/mova-switch.git
+brew tap ihororlovskyi/tap
+brew trust --cask ihororlovskyi/tap/mova-switch
+brew install --cask ihororlovskyi/tap/mova-switch
+```
+
+The app is ad-hoc signed and not notarized. If macOS blocks the first launch, open
+System Settings > Privacy & Security and choose **Open Anyway**. Then allow the app as
+described in [Permissions](#permissions). If you installed MovaSwitch from a clone, run
+`./install.sh uninstall` first.
+
+Update and remove it with Homebrew too:
+
+```sh
+brew upgrade --cask mova-switch
+brew uninstall --cask mova-switch
+```
+
+After an update allow the app again: see [Permissions](#permissions).
+
+### From a clone
+
+```sh
+git clone https://github.com/ihororlovskyi/mova-switch.git
 cd mova-switch
 ./install.sh
 ```
@@ -57,7 +78,7 @@ cd mova-switch
 It needs Xcode 16 and XcodeGen (`brew install xcodegen`). Then allow the app as described
 in [Permissions](#permissions).
 
-## Update
+### Update a clone
 
 ```sh
 ./install.sh update
@@ -65,7 +86,7 @@ in [Permissions](#permissions).
 
 It pulls the current branch and reinstalls the app only when the build has changed.
 
-## Uninstall
+### Uninstall a clone
 
 ```sh
 ./install.sh uninstall
@@ -95,7 +116,7 @@ lists, then quit and reopen it. The menu shows the state of each permission.
 
 The build is ad-hoc signed, so macOS ties the permission to this exact build.
 `install.sh` resets the permissions when it installs a changed build, so allow the app
-again after an update. For a build you opened by hand, remove MovaSwitch from both
+again after an update. After a Homebrew update, or for a build you opened by hand, remove MovaSwitch from both
 lists with the minus button and add it again, or reset it:
 
 ```sh
