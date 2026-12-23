@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.0.2 - Unreleased
+
+### Fixed
+
+1. A release now updates the Homebrew cask, so `brew upgrade` finds the new version.
+   Without access to the tap the release stops before anything is published.
+
 ## 0.0.1 - 2026-12-23
 
 First prototype.

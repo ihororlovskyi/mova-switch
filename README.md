@@ -5,7 +5,7 @@ English <-> Ukrainian. Type `ghbdsn` with the English layout on and press Space:
 MovaSwitch replaces it with `привіт` and switches the input source to Ukrainian.
 Type `руддщ` in Ukrainian and you get `hello`.
 
-Status: prototype 0.0.1. Apple Silicon, macOS 14 or later.
+Status: prototype 0.0.2. Apple Silicon, macOS 14 or later.
 
 ## How it works
 
