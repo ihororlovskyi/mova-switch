@@ -7,7 +7,11 @@ VERSION="${1:?$USAGE}"
 SHA="${2:?$USAGE}"
 CASK="${3:?$USAGE}"
 
-if ! printf '%s\n' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+is_version() {
+  printf '%s\n' "$1" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'
+}
+
+if ! is_version "$VERSION"; then
   echo "Not a version: $VERSION" >&2
   exit 1
 fi
@@ -16,8 +20,12 @@ if ! printf '%s\n' "$SHA" | grep -Eq '^[0-9a-f]{64}$'; then
   exit 1
 fi
 
-# Rerunning an old release must not take the cask back.
 CURRENT=$(sed -n 's/^  version "\(.*\)"$/\1/p' "$CASK")
+if ! is_version "$CURRENT"; then
+  echo "No version line to update in $CASK" >&2
+  exit 1
+fi
+# Rerunning an old release must not take the cask back.
 if [ "$(printf '%s\n' "$CURRENT" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
   echo "$CASK already has $CURRENT, newer than $VERSION; nothing was changed."
   exit 0
