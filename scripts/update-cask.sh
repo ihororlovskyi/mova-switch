@@ -16,6 +16,13 @@ if ! printf '%s\n' "$SHA" | grep -Eq '^[0-9a-f]{64}$'; then
   exit 1
 fi
 
+# Rerunning an old release must not take the cask back.
+CURRENT=$(sed -n 's/^  version "\(.*\)"$/\1/p' "$CASK")
+if [ "$(printf '%s\n' "$CURRENT" "$VERSION" | sort -V | tail -n 1)" != "$VERSION" ]; then
+  echo "$CASK already has $CURRENT, newer than $VERSION; nothing was changed."
+  exit 0
+fi
+
 UPDATED=$(mktemp)
 trap 'rm -f "$UPDATED"' EXIT
 sed -e "s/^  version \".*\"$/  version \"$VERSION\"/" \
