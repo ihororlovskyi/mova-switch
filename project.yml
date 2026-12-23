@@ -1,0 +1,69 @@
+name: MovaSwitch
+
+options:
+  deploymentTarget:
+    macOS: "14.0"
+  bundleIdPrefix: com.ihororlovskyi
+  developmentLanguage: en
+
+settings:
+  base:
+    MACOSX_DEPLOYMENT_TARGET: "14.0"
+    ARCHS: arm64
+    "EXCLUDED_ARCHS[sdk=*]": x86_64
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.0.1"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Manual
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGNING_ALLOWED: "YES"
+    DEVELOPMENT_TEAM: ""
+
+targets:
+  MovaSwitchCore:
+    type: framework
+    platform: macOS
+    sources:
+      - Sources/MovaSwitchCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ihororlovskyi.mova-switch.core
+        GENERATE_INFOPLIST_FILE: "YES"
+        SKIP_INSTALL: "YES"
+
+  MovaSwitch:
+    type: application
+    platform: macOS
+    sources:
+      - Sources/MovaSwitch
+    dependencies:
+      - target: MovaSwitchCore
+        embed: true
+    settings:
+      base:
+        PRODUCT_NAME: MovaSwitch
+        PRODUCT_BUNDLE_IDENTIFIER: com.ihororlovskyi.mova-switch
+        INFOPLIST_FILE: Sources/MovaSwitch/App/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        LD_RUNPATH_SEARCH_PATHS: "$(inherited) @executable_path/../Frameworks"
+
+  MovaSwitchCoreTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests/MovaSwitchCoreTests
+    dependencies:
+      - target: MovaSwitchCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+
+schemes:
+  MovaSwitch:
+    build:
+      targets:
+        MovaSwitch: all
+    test:
+      targets:
+        - MovaSwitchCoreTests

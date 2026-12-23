@@ -1,0 +1,29 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - run: brew install xcodegen
+      - run: scripts/test.sh
+      - run: scripts/build-release.sh "${GITHUB_REF_NAME#v}"
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          zip="build/MovaSwitch-v$version.zip"
+          notes="$RUNNER_TEMP/notes.md"
+          awk -v heading="## $version " 'index($0, "## ") == 1 { found = index($0, heading) == 1; next } found' CHANGELOG.md > "$notes"
+          grep -q '[^[:space:]]' "$notes"
+          # shellcheck disable=SC2016 # the backticks are literal
+          printf '\nSHA-256: `%s`\n' "$(shasum -a 256 "$zip" | cut -d ' ' -f 1)" >> "$notes"
+          gh release create "$GITHUB_REF_NAME" "$zip" --verify-tag --title "MovaSwitch $GITHUB_REF_NAME" --notes-file "$notes"
