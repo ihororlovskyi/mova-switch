@@ -28,7 +28,7 @@ final class Updater: NSObject {
   private let prepare: @MainActor (String, String?) async -> Bool
   private let terminalID: @MainActor () -> String?
   private let focus: @MainActor (String) -> Void
-  private let launch: @MainActor (String) -> Void
+  private let launch: @MainActor (String) async -> Bool
   private(set) var task: Task<Void, Never>?
   /// The command already handed to the terminal for the current check result.
   private var sentCommand: String?
@@ -46,7 +46,7 @@ final class Updater: NSObject {
     prepare: @escaping @MainActor (String, String?) async -> Bool = { await TerminalLauncher.prepare($0, in: $1) },
     terminalID: @escaping @MainActor () -> String? = { TerminalLauncher.preferredID },
     focus: @escaping @MainActor (String) -> Void = { TerminalLauncher.focus($0) },
-    launch: @escaping @MainActor (String) -> Void = { TerminalLauncher.open($0) }
+    launch: @escaping @MainActor (String) async -> Bool = { await TerminalLauncher.open($0) }
   ) {
     self.version = version
     self.icon = icon
@@ -150,8 +150,15 @@ final class Updater: NSObject {
     if didLaunch {
       focus(usedTerminal)
     } else {
+      // Set before the answer, so a double click opens it once.
       didLaunch = true
-      launch(usedTerminal)
+      Task {
+        guard await !launch(usedTerminal), self.usedTerminal == usedTerminal else { return }
+        didLaunch = false
+        hint.stringValue = "The terminal did not open. Try again, or open it yourself and paste the command."
+        hint.isHidden = false
+        fit()
+      }
     }
   }
 

@@ -91,7 +91,10 @@ struct UpdaterTests {
         prepared += 1
         return launcherSucceeds
       },
-      terminalID: { preferred }, focus: { focused.append($0) }, launch: { launched.append($0) }
+      terminalID: { preferred }, focus: { focused.append($0) }, launch: {
+        launched.append($0)
+        return true
+      }
     )
     updater.check()
     await updater.task?.value
@@ -114,6 +117,7 @@ struct UpdaterTests {
     openTerminal.performClick(nil)
     preferred = "com.example.other"
     openTerminal.performClick(nil)
+    try await Task.sleep(for: .milliseconds(100))
     #expect(launched == ["com.googlecode.iterm2"])
     #expect(focused == ["com.googlecode.iterm2", "com.googlecode.iterm2"])
     #expect(prepared == 1)
@@ -125,13 +129,39 @@ struct UpdaterTests {
     #expect(prepared == 2)
   }
 
+  @Test func failedOpenCanBeTriedAgain() async throws {
+    var launches = 0
+    let updater = Updater(
+      version: AppVersion(info: info), icon: NSImage(), method: .homebrew,
+      fetch: { _ in answer("v0.0.3") }, open: { _ in },
+      prepare: { _, _ in false }, terminalID: { "com.apple.Terminal" }, focus: { _ in },
+      launch: { _ in
+        launches += 1
+        return launches > 1
+      }
+    )
+    updater.check()
+    await updater.task?.value
+    updater.runInTerminal()
+    try await Task.sleep(for: .milliseconds(100))
+    let openTerminal = try #require(updater.copyRow.views.last as? NSButton)
+    openTerminal.performClick(nil)
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(updater.hint.stringValue.hasPrefix("The terminal did not open"))
+    openTerminal.performClick(nil)
+    try await Task.sleep(for: .milliseconds(100))
+    openTerminal.performClick(nil)
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(launches == 2)
+  }
+
   @Test func runStaysBusyWhileAnEarlierAttemptIsStillPreparing() async throws {
     var finish: CheckedContinuation<Bool, Never>?
     let updater = Updater(
       version: AppVersion(info: info), icon: NSImage(), method: .homebrew,
       fetch: { _ in answer("v0.0.3") }, open: { _ in },
       prepare: { _, _ in await withCheckedContinuation { finish = $0 } },
-      terminalID: { nil }, focus: { _ in }, launch: { _ in }
+      terminalID: { nil }, focus: { _ in }, launch: { _ in true }
     )
     updater.check()
     await updater.task?.value
@@ -156,7 +186,7 @@ struct UpdaterTests {
     var opened: URL?
     let updater = Updater(
       version: candidate, icon: NSImage(), method: method,
-      fetch: { _ in answer(latest) }, open: { opened = $0 }, prepare: { _, _ in false }, launch: { _ in }
+      fetch: { _ in answer(latest) }, open: { opened = $0 }, prepare: { _, _ in false }, launch: { _ in true }
     )
     updater.check()
     await updater.task?.value

@@ -57,8 +57,13 @@ enum TerminalLauncher {
     NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.activate()
   }
 
-  static func open(_ bundleID: String) {
-    guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return }
-    NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
+  /// False when macOS could not open it.
+  static func open(_ bundleID: String) async -> Bool {
+    guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return false }
+    return await withCheckedContinuation { continuation in
+      NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration()) { opened, _ in
+        continuation.resume(returning: opened != nil)
+      }
+    }
   }
 }
