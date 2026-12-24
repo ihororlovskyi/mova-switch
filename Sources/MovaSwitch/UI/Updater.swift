@@ -35,6 +35,11 @@ final class Updater: NSObject {
   /// The one terminal used for the current check result.
   private var usedTerminal: String?
   private var didLaunch = false
+  /// Counts the checks, so an answer that arrives late cannot change a newer result.
+  private var checkNumber = 0
+  private static let pasteHint = "Copy the command, paste it in the terminal and press Return."
+  private static let launchFailedHint =
+    "The terminal did not open. Try again, or open it yourself and paste the command."
   private var isPreparing = false
 
   init(
@@ -83,6 +88,7 @@ final class Updater: NSObject {
     sentCommand = nil
     usedTerminal = nil
     didLaunch = false
+    checkNumber += 1
     copyRow.isHidden = true
     render()
     task = Task {
@@ -131,7 +137,7 @@ final class Updater: NSObject {
       copyRow.isHidden = false
       hint.stringValue = prepared
         ? "The command is typed into the terminal. Press Return there to run it, or copy it if it is not at the prompt."
-        : "Copy the command, paste it in the terminal and press Return."
+        : Self.pasteHint
       hint.isHidden = false
       fit()
     }
@@ -152,11 +158,19 @@ final class Updater: NSObject {
     } else {
       // Set before the answer, so a double click opens it once.
       didLaunch = true
+      let number = checkNumber
       Task {
-        guard await !launch(usedTerminal), self.usedTerminal == usedTerminal else { return }
-        didLaunch = false
-        hint.stringValue = "The terminal did not open. Try again, or open it yourself and paste the command."
-        hint.isHidden = false
+        let opened = await launch(usedTerminal)
+        guard number == checkNumber else { return }
+        if opened {
+          // Takes back the message of an earlier failed try.
+          guard hint.stringValue == Self.launchFailedHint else { return }
+          hint.stringValue = Self.pasteHint
+        } else {
+          didLaunch = false
+          hint.stringValue = Self.launchFailedHint
+          hint.isHidden = false
+        }
         fit()
       }
     }

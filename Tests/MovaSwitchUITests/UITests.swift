@@ -150,9 +150,38 @@ struct UpdaterTests {
     #expect(updater.hint.stringValue.hasPrefix("The terminal did not open"))
     openTerminal.performClick(nil)
     try await Task.sleep(for: .milliseconds(100))
+    #expect(updater.hint.stringValue == "Copy the command, paste it in the terminal and press Return.")
     openTerminal.performClick(nil)
     try await Task.sleep(for: .milliseconds(100))
     #expect(launches == 2)
+  }
+
+  @Test func lateFailureDoesNotTouchANewerCheck() async throws {
+    var pending: [CheckedContinuation<Bool, Never>] = []
+    var focused = 0
+    let updater = Updater(
+      version: AppVersion(info: info), icon: NSImage(), method: .homebrew,
+      fetch: { _ in answer("v0.0.3") }, open: { _ in },
+      prepare: { _, _ in false }, terminalID: { "com.apple.Terminal" }, focus: { _ in focused += 1 },
+      launch: { _ in await withCheckedContinuation { pending.append($0) } }
+    )
+    let openTerminal = try #require(updater.copyRow.views.last as? NSButton)
+    updater.check()
+    await updater.task?.value
+    openTerminal.performClick(nil)
+    try await Task.sleep(for: .milliseconds(100))
+    updater.check()
+    await updater.task?.value
+    openTerminal.performClick(nil)
+    try await Task.sleep(for: .milliseconds(100))
+    try #require(pending.count == 2)
+    pending[0].resume(returning: false)
+    pending[1].resume(returning: true)
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(!updater.hint.stringValue.hasPrefix("The terminal did not open"))
+    openTerminal.performClick(nil)
+    #expect(pending.count == 2)
+    #expect(focused == 1)
   }
 
   @Test func runStaysBusyWhileAnEarlierAttemptIsStillPreparing() async throws {
