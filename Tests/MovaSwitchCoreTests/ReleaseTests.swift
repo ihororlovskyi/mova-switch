@@ -72,34 +72,38 @@ struct UpdateMethodTests {
   private let release = AppVersion(info: ["CFBundleShortVersionString": "0.0.2"])
 
   @Test func homebrewNeedsTheCaskroomOfThisVersion() {
-    let method = UpdateMethod.detect(bundlePath: app, sourceDirectory: nil, version: release) {
+    let method = UpdateMethod.detect(bundlePath: app, sourceDirectory: nil, version: release, isPublished: true) {
       $0.hasSuffix("Caskroom/mova-switch/0.0.2")
     }
     #expect(method.command == "brew update && brew upgrade --cask mova-switch")
-    let leftover = UpdateMethod.detect(bundlePath: app, sourceDirectory: nil, version: release) {
+    let leftover = UpdateMethod.detect(bundlePath: app, sourceDirectory: nil, version: release, isPublished: true) {
       $0.hasSuffix("Caskroom/mova-switch/0.0.1")
     }
     #expect(leftover == .unknown)
   }
 
+  @Test func localBuildNeverGetsTheHomebrewCommand() {
+    #expect(UpdateMethod.detect(bundlePath: app, sourceDirectory: nil, version: release, isPublished: false) { _ in true } == .unknown)
+  }
+
   @Test func releaseCandidateNeverGetsTheHomebrewCommand() {
     let candidate = AppVersion(info: ["CFBundleShortVersionString": "0.0.2", "AppPrerelease": "rc1"])
-    #expect(UpdateMethod.detect(bundlePath: app, sourceDirectory: nil, version: candidate) { _ in true } == .unknown)
+    #expect(UpdateMethod.detect(bundlePath: app, sourceDirectory: nil, version: candidate, isPublished: true) { _ in true } == .unknown)
   }
 
   @Test func cloneStampWinsOverALeftoverCaskroom() {
-    let method = UpdateMethod.detect(bundlePath: app, sourceDirectory: "/Users/me/my code", version: release) { _ in true }
+    let method = UpdateMethod.detect(bundlePath: app, sourceDirectory: "/Users/me/my code", version: release, isPublished: true) { _ in true }
     #expect(method.command == "(cd '/Users/me/my code' && sh install.sh update)")
   }
 
   @Test(arguments: ["relative/path", "/it's", "/two\nlines"])
   func unsafeFoldersGiveNoCommand(folder: String) {
-    #expect(UpdateMethod.detect(bundlePath: app, sourceDirectory: folder, version: release) { _ in true } == .unknown)
+    #expect(UpdateMethod.detect(bundlePath: app, sourceDirectory: folder, version: release, isPublished: true) { _ in true } == .unknown)
   }
 
   @Test func missingCloneOrOtherPlaceGivesNoCommand() {
-    #expect(UpdateMethod.detect(bundlePath: app, sourceDirectory: "/gone", version: release) { _ in false }.command == nil)
-    #expect(UpdateMethod.detect(bundlePath: "/tmp/MovaSwitch.app", sourceDirectory: nil, version: release) { _ in true } == .unknown)
+    #expect(UpdateMethod.detect(bundlePath: app, sourceDirectory: "/gone", version: release, isPublished: true) { _ in false }.command == nil)
+    #expect(UpdateMethod.detect(bundlePath: "/tmp/MovaSwitch.app", sourceDirectory: nil, version: release, isPublished: true) { _ in true } == .unknown)
   }
 }
 
@@ -144,6 +148,19 @@ struct SettingsAndHistoryTests {
     #expect(history.entries().isEmpty)
   }
 
+  @Test func leftoverDraftCountsAsHistoryAndIsCleared() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let files = FileManager.default
+    defer { try? files.removeItem(at: folder) }
+    try files.createDirectory(at: folder, withIntermediateDirectories: false)
+    let history = CorrectionHistory(file: folder.appendingPathComponent("corrections.jsonl"))
+    try Data("слово".utf8).write(to: history.draft)
+    #expect(!history.isEmpty)
+    #expect(history.clear())
+    #expect(history.isEmpty)
+    #expect(!files.fileExists(atPath: history.draft.path))
+  }
+
   @Test func failedWriteKeepsTheEarlierHistory() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let files = FileManager.default
@@ -157,7 +174,10 @@ struct SettingsAndHistoryTests {
     try files.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
     history.record("друге")
     #expect(history.entries().map(\.text) == ["перше"])
-    // MS-03: a file that cannot be removed is reported, so the app can say so.
+    // A file that cannot be removed is reported, so the app can say so.
+    #expect(!history.clear())
+    // Also when the folder cannot be searched and the file only looks absent.
+    try files.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder.path)
     #expect(!history.clear())
   }
 

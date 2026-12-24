@@ -57,7 +57,7 @@ install_app() {
     exit 1
   fi
   lock
-  MOVASWITCH_SOURCE_DIR="$PROJECT_ROOT" "$PROJECT_ROOT/scripts/build-app.sh"
+  MOVASWITCH_PUBLISHED= MOVASWITCH_PRERELEASE= MOVASWITCH_SOURCE_DIR="$PROJECT_ROOT" "$PROJECT_ROOT/scripts/build-app.sh"
 
   if [ -d "$APP" ] && [ "$(code_hash "$APP")" = "$(code_hash "$BUILD")" ]; then
     echo "$NAME is up to date."

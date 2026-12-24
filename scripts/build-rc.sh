@@ -17,15 +17,14 @@ if [ -n "$(git -C "$PROJECT_ROOT" status --porcelain)" ]; then
   exit 1
 fi
 
-COMMIT=$(git -C "$PROJECT_ROOT" rev-parse --short=7 HEAD)
-unset MOVASWITCH_SOURCE_DIR
-MOVASWITCH_PRERELEASE="rc$NUMBER" "$PROJECT_ROOT/scripts/build-app.sh" "$APP"
-# The tree or HEAD may have changed while compiling: such a build is not of the commit.
-if [ "$(git -C "$PROJECT_ROOT" rev-parse --short=7 HEAD)" != "$COMMIT" ] ||
-  [ -n "$(git -C "$PROJECT_ROOT" status --porcelain)" ] ||
-  [ "$(plutil -extract AppCommit raw "$APP/Contents/Info.plist" 2>/dev/null)" != "$COMMIT" ]; then
-  rm -rf "$APP"
-  echo "The sources changed during the build; nothing was kept. Run it again." >&2
-  exit 1
-fi
+# Compiled from a private copy of the commit, so edits made meanwhile cannot get in.
+COMMIT=$(git -C "$PROJECT_ROOT" rev-parse HEAD)
+WORK=$(mktemp -d)
+trap 'rm -rf "$WORK"' EXIT
+trap 'exit 1' HUP INT TERM
+git clone --quiet --no-checkout "$PROJECT_ROOT" "$WORK/source"
+git -C "$WORK/source" checkout --quiet --detach "$COMMIT"
+
+unset MOVASWITCH_SOURCE_DIR MOVASWITCH_PUBLISHED
+MOVASWITCH_PRERELEASE="rc$NUMBER" "$WORK/source/scripts/build-app.sh" "$APP"
 codesign --verify --deep --strict "$APP"

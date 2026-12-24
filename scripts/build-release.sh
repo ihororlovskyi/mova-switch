@@ -9,7 +9,7 @@ ZIP="$PROJECT_ROOT/build/MovaSwitch-v$VERSION.zip"
 
 # A published build is never a release candidate and never names a local folder.
 unset MOVASWITCH_PRERELEASE MOVASWITCH_SOURCE_DIR
-"$PROJECT_ROOT/scripts/build-app.sh"
+MOVASWITCH_PUBLISHED=yes "$PROJECT_ROOT/scripts/build-app.sh"
 
 BUILT=$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")
 if [ "$BUILT" != "$VERSION" ]; then

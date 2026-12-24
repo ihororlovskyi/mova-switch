@@ -11,6 +11,8 @@ public final class CorrectionHistory: @unchecked Sendable {
   public static let limit = 1000
 
   public let file: URL
+  /// The next content while it is being written; it stays behind when a write is cut off.
+  var draft: URL { file.appendingPathExtension("new") }
   /// Writes happen here, so recording never delays typing.
   private let queue = DispatchQueue(label: "mova-switch.history")
 
@@ -25,7 +27,7 @@ public final class CorrectionHistory: @unchecked Sendable {
 
   /// Does not wait for a write in progress: the file is only ever replaced as a whole.
   public var isEmpty: Bool {
-    !FileManager.default.fileExists(atPath: file.path)
+    ![file, draft].contains { FileManager.default.fileExists(atPath: $0.path) }
   }
 
   public func entries() -> [Entry] {
@@ -44,11 +46,15 @@ public final class CorrectionHistory: @unchecked Sendable {
   @discardableResult
   public func clear() -> Bool {
     queue.sync {
-      let files = FileManager.default
-      // A write cut off by a crash leaves a draft, which holds words too.
-      try? files.removeItem(at: file.appendingPathExtension("new"))
-      try? files.removeItem(at: file)
-      return !files.fileExists(atPath: file.path) && !files.fileExists(atPath: file.path + ".new")
+      // The draft too: it holds words. Only "there is no such file" counts as removed.
+      [file, draft].map { url in
+        do {
+          try FileManager.default.removeItem(at: url)
+          return true
+        } catch {
+          return (error as? CocoaError)?.code == .fileNoSuchFile
+        }
+      }.allSatisfy { $0 }
     }
   }
 
@@ -72,7 +78,6 @@ public final class CorrectionHistory: @unchecked Sendable {
     try? files.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     // The new content goes into a private file beside the old one and replaces it in one
     // step, so a failed or interrupted write keeps the earlier history.
-    let draft = folder.appendingPathComponent(file.lastPathComponent + ".new")
     defer { try? files.removeItem(at: draft) }
     guard files.createFile(atPath: draft.path, contents: nil, attributes: [.posixPermissions: 0o600]),
           let handle = try? FileHandle(forWritingTo: draft) else { return }

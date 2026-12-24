@@ -12,12 +12,14 @@ public enum UpdateMethod: Equatable, Sendable {
   public static let caskrooms = ["/opt/homebrew/Caskroom/mova-switch", "/usr/local/Caskroom/mova-switch"]
 
   /// `sourceDirectory` is stamped into the bundle by install.sh only. Homebrew keeps a folder
-  /// per installed version, so a leftover of another version does not count, and a release
-  /// candidate never comes from Homebrew.
+  /// per installed version, so a leftover of another version does not count. `isPublished` is
+  /// stamped by the release build only: a locally built copy or a release candidate never
+  /// comes from Homebrew, whatever folders are left.
   public static func detect(
     bundlePath: String,
     sourceDirectory: String?,
     version: AppVersion,
+    isPublished: Bool,
     exists: (String) -> Bool = { FileManager.default.fileExists(atPath: $0) }
   ) -> Self {
     guard bundlePath == application else { return .unknown }
@@ -26,7 +28,7 @@ public enum UpdateMethod: Equatable, Sendable {
       let isSafe = directory.hasPrefix("/") && !directory.contains("'") && !directory.contains(where: \.isNewline)
       return isSafe && exists(directory + "/install.sh") ? .clone(directory) : .unknown
     }
-    guard version.prerelease == nil, AppVersion.parts(of: version.number) != nil else { return .unknown }
+    guard isPublished, version.prerelease == nil, AppVersion.parts(of: version.number) != nil else { return .unknown }
     return caskrooms.contains { exists($0 + "/" + version.number) } ? .homebrew : .unknown
   }
 

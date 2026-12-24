@@ -29,7 +29,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
       method: .detect(
         bundlePath: Bundle.main.bundlePath,
         sourceDirectory: Bundle.main.object(forInfoDictionaryKey: "AppSourceDirectory") as? String,
-        version: version
+        version: version,
+        isPublished: Bundle.main.object(forInfoDictionaryKey: "AppPublished") as? String == "yes"
       )
     )
     updater.onStateChange = { [weak self] _ in self?.aboutWindow?.update(availableTag: self?.updater.availableTag) }
