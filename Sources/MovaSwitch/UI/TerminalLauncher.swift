@@ -7,9 +7,11 @@ enum TerminalLauncher {
   private static let iTerm = "com.googlecode.iterm2"
 
   /// The app macOS opens shell scripts with, which is what terminals set as "default terminal".
-  static var preferred: URL? {
-    UTType("com.apple.terminal.shell-script").flatMap { NSWorkspace.shared.urlForApplication(toOpen: $0) }
+  /// The caller reads this once per action, so preparing and focusing name the same app.
+  static var preferredID: String? {
+    let app = UTType("com.apple.terminal.shell-script").flatMap { NSWorkspace.shared.urlForApplication(toOpen: $0) }
       ?? NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Terminal")
+    return app.flatMap { Bundle(url: $0)?.bundleIdentifier }
   }
 
   // Only iTerm can type text without sending Return. Terminal's `do script` always runs it.
@@ -34,9 +36,8 @@ enum TerminalLauncher {
   """
 
   /// Returns false when the command could not be prepared, so the caller offers to copy it.
-  static func prepare(_ command: String) async -> Bool {
-    guard !command.contains(where: \.isNewline),
-          let app = preferred, Bundle(url: app)?.bundleIdentifier == iTerm else { return false }
+  static func prepare(_ command: String, in bundleID: String?) async -> Bool {
+    guard !command.contains(where: \.isNewline), bundleID == iTerm else { return false }
     return await withCheckedContinuation { continuation in
       let process = Process()
       process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
@@ -56,8 +57,8 @@ enum TerminalLauncher {
     NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.activate()
   }
 
-  static func open() {
-    guard let app = preferred else { return }
+  static func open(_ bundleID: String) {
+    guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return }
     NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())
   }
 }

@@ -21,7 +21,7 @@ private func makeUpdater(
 ) -> Updater {
   Updater(
     version: AppVersion(info: info), icon: NSImage(), method: method,
-    fetch: fetch, open: opened, prepare: { _ in false }
+    fetch: fetch, open: opened, prepare: { _, _ in false }
   )
 }
 
@@ -62,8 +62,8 @@ struct UpdaterTests {
     let updater = Updater(
       version: AppVersion(info: info), icon: NSImage(), method: .homebrew,
       fetch: { _ in answer("v0.0.3") }, open: { _ in },
-      prepare: {
-        prepared.append($0)
+      prepare: { command, _ in
+        prepared.append(command)
         return true
       }
     )
@@ -80,16 +80,18 @@ struct UpdaterTests {
   func repeatedClicksNeverOpenASecondTerminal(launcherSucceeds: Bool) async throws {
     var prepared = 0
     var focused: [String] = []
-    var launched = 0
+    var launched: [String] = []
+    var targets: [String?] = []
     var preferred = "com.googlecode.iterm2"
     let updater = Updater(
       version: AppVersion(info: info), icon: NSImage(), method: .homebrew,
       fetch: { _ in answer("v0.0.3") }, open: { _ in },
-      prepare: { _ in
+      prepare: { _, terminal in
+        targets.append(terminal)
         prepared += 1
         return launcherSucceeds
       },
-      terminalID: { preferred }, focus: { focused.append($0) }, launchTerminal: { launched += 1 }
+      terminalID: { preferred }, focus: { focused.append($0) }, launch: { launched.append($0) }
     )
     updater.check()
     await updater.task?.value
@@ -105,10 +107,15 @@ struct UpdaterTests {
     try await Task.sleep(for: .milliseconds(100))
     #expect(prepared == 1)
     #expect(focused == ["com.googlecode.iterm2"])
-    #expect(launched == 0)
-    // The fallback only opens the terminal; it never prepares the command.
-    try #require(updater.copyRow.views.last as? NSButton).performClick(nil)
-    #expect(launched == 1)
+    #expect(launched.isEmpty)
+    #expect(targets == ["com.googlecode.iterm2"])
+    // The fallback opens that terminal once, however often it is clicked, and never prepares.
+    let openTerminal = try #require(updater.copyRow.views.last as? NSButton)
+    openTerminal.performClick(nil)
+    preferred = "com.example.other"
+    openTerminal.performClick(nil)
+    #expect(launched == ["com.googlecode.iterm2"])
+    #expect(focused == ["com.googlecode.iterm2", "com.googlecode.iterm2"])
     #expect(prepared == 1)
     // A new check result may prepare again.
     updater.check()
@@ -123,8 +130,8 @@ struct UpdaterTests {
     let updater = Updater(
       version: AppVersion(info: info), icon: NSImage(), method: .homebrew,
       fetch: { _ in answer("v0.0.3") }, open: { _ in },
-      prepare: { _ in await withCheckedContinuation { finish = $0 } },
-      terminalID: { nil }, focus: { _ in }, launchTerminal: {}
+      prepare: { _, _ in await withCheckedContinuation { finish = $0 } },
+      terminalID: { nil }, focus: { _ in }, launch: { _ in }
     )
     updater.check()
     await updater.task?.value
@@ -149,7 +156,7 @@ struct UpdaterTests {
     var opened: URL?
     let updater = Updater(
       version: candidate, icon: NSImage(), method: method,
-      fetch: { _ in answer(latest) }, open: { opened = $0 }, prepare: { _ in false }, launchTerminal: {}
+      fetch: { _ in answer(latest) }, open: { opened = $0 }, prepare: { _, _ in false }, launch: { _ in }
     )
     updater.check()
     await updater.task?.value

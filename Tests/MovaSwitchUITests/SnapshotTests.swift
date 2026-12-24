@@ -113,7 +113,7 @@ struct SnapshotTests {
           guard let tag else { throw URLError(.notConnectedToInternet) }
           return (Data(#"{"tag_name":"\#(tag)","draft":false,"prerelease":false}"#.utf8),
                   HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!)
-        }, open: { _ in }, prepare: { _ in false })
+        }, open: { _ in }, prepare: { _, _ in false })
         updater.check()
         if name != "checking" { await updater.task?.value }
         try await snapshot(updater.window, "updates-\(name)-\(mode)", appearance)

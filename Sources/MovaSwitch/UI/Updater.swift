@@ -25,14 +25,16 @@ final class Updater: NSObject {
   private let method: UpdateMethod
   private let fetch: @MainActor (URL) async throws -> (Data, URLResponse)
   private let open: (URL) -> Void
-  private let prepare: @MainActor (String) async -> Bool
+  private let prepare: @MainActor (String, String?) async -> Bool
   private let terminalID: @MainActor () -> String?
   private let focus: @MainActor (String) -> Void
-  private let launchTerminal: @MainActor () -> Void
+  private let launch: @MainActor (String) -> Void
   private(set) var task: Task<Void, Never>?
   /// The command already handed to the terminal for the current check result.
   private var sentCommand: String?
-  private var sentTerminal: String?
+  /// The one terminal used for the current check result.
+  private var usedTerminal: String?
+  private var didLaunch = false
   private var isPreparing = false
 
   init(
@@ -41,12 +43,10 @@ final class Updater: NSObject {
     method: UpdateMethod,
     fetch: @escaping @MainActor (URL) async throws -> (Data, URLResponse) = Updater.download,
     open: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) },
-    prepare: @escaping @MainActor (String) async -> Bool = { await TerminalLauncher.prepare($0) },
-    terminalID: @escaping @MainActor () -> String? = {
-      TerminalLauncher.preferred.flatMap { Bundle(url: $0)?.bundleIdentifier }
-    },
+    prepare: @escaping @MainActor (String, String?) async -> Bool = { await TerminalLauncher.prepare($0, in: $1) },
+    terminalID: @escaping @MainActor () -> String? = { TerminalLauncher.preferredID },
     focus: @escaping @MainActor (String) -> Void = { TerminalLauncher.focus($0) },
-    launchTerminal: @escaping @MainActor () -> Void = { TerminalLauncher.open() }
+    launch: @escaping @MainActor (String) -> Void = { TerminalLauncher.open($0) }
   ) {
     self.version = version
     self.icon = icon
@@ -56,7 +56,7 @@ final class Updater: NSObject {
     self.prepare = prepare
     self.terminalID = terminalID
     self.focus = focus
-    self.launchTerminal = launchTerminal
+    self.launch = launch
     super.init()
   }
 
@@ -81,6 +81,8 @@ final class Updater: NSObject {
     guard state != .checking else { return }
     state = .checking
     sentCommand = nil
+    usedTerminal = nil
+    didLaunch = false
     copyRow.isHidden = true
     render()
     task = Task {
@@ -111,15 +113,16 @@ final class Updater: NSObject {
   @objc func runInTerminal() {
     guard availableTag != nil, let command = method.command, !isPreparing else { return }
     if sentCommand == command {
-      if let sentTerminal { focus(sentTerminal) }
+      if let usedTerminal { focus(usedTerminal) }
       return
     }
     sentCommand = command
-    sentTerminal = terminalID()
+    let terminal = usedTerminal ?? terminalID()
+    usedTerminal = terminal
     isPreparing = true
     runButton.isEnabled = false
     Task {
-      let prepared = await prepare(command)
+      let prepared = await prepare(command, terminal)
       isPreparing = false
       runButton.isEnabled = availableTag != nil
       // A check started meanwhile has its own result to show.
@@ -140,7 +143,17 @@ final class Updater: NSObject {
     NSPasteboard.general.setString(command, forType: .string)
   }
 
-  @objc private func openTerminal() { launchTerminal() }
+  /// Opens the terminal once per check result, then only brings it forward.
+  @objc private func openTerminal() {
+    usedTerminal = usedTerminal ?? terminalID()
+    guard let usedTerminal else { return }
+    if didLaunch {
+      focus(usedTerminal)
+    } else {
+      didLaunch = true
+      launch(usedTerminal)
+    }
+  }
 
   private(set) lazy var releaseButton = button("View Release on GitHub", #selector(viewRelease))
   private(set) lazy var checkButton = button("Check for Updates", #selector(check))
