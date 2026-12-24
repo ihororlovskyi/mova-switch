@@ -4,6 +4,7 @@ import Foundation
 /// A missing or malformed key hides its part; nothing is invented.
 public struct AppVersion: Equatable, Sendable {
   public let number: String
+  public let build: String?
   public let prerelease: String?
   public let commit: String?
   public let buildDate: String?
@@ -14,6 +15,7 @@ public struct AppVersion: Equatable, Sendable {
       return value?.isEmpty == false ? value : nil
     }
     number = text("CFBundleShortVersionString") ?? ""
+    build = text("CFBundleVersion")
     prerelease = text("AppPrerelease")
     commit = text("AppCommit")
     buildDate = text("AppBuildDate")
@@ -22,6 +24,11 @@ public struct AppVersion: Equatable, Sendable {
   /// "0.0.2" or "0.0.2-rc1".
   public var full: String {
     prerelease.map { number + "-" + $0 } ?? number
+  }
+
+  /// Tells one build from another, to act once after an install or update.
+  public var buildID: String {
+    [full, build ?? "", commit ?? ""].joined(separator: " ")
   }
 
   /// "Version 0.0.2-rc1 (abc1234)".

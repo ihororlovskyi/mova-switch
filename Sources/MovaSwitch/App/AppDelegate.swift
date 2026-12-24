@@ -53,7 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
       MainActor.assumeIsolated { self?.startMonitorIfPossible() }
     }
     // A new ad-hoc signed build can lose its permissions: ask once after an install or update.
-    if settings.noteLaunch(of: version.full + " " + (version.commit ?? "")) {
+    if settings.noteLaunch(of: version.buildID) {
       requestPermissions()
     }
   }

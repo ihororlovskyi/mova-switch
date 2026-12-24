@@ -12,6 +12,14 @@ struct AppVersionTests {
     #expect(version.releaseLine == "Released 24 Dec 2026")
   }
 
+  @Test func buildNumberAloneMakesAnotherBuild() {
+    func id(_ build: String) -> String {
+      AppVersion(info: ["CFBundleShortVersionString": "0.0.2", "CFBundleVersion": build]).buildID
+    }
+    #expect(id("3") != id("4"))
+    #expect(id("3") == id("3"))
+  }
+
   @Test func dayHasTwoDigits() {
     #expect(AppVersion(info: ["AppBuildDate": "2026-12-04"]).releaseLine == "Released 04 Dec 2026")
   }
