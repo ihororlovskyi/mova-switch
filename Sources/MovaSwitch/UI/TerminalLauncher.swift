@@ -13,13 +13,23 @@ enum TerminalLauncher {
   }
 
   // Only iTerm can type text without sending Return. Terminal's `do script` always runs it.
+  // The profile may start another program, so the text goes in only once a shell is in front.
   static let script = """
   on run argv
     tell application id "\(iTerm)"
       activate
       set target to (create window with default profile)
-      tell current session of target to write text (item 1 of argv) newline NO
+      tell current session of target
+        repeat 30 times
+          if (variable named "jobName") is in {"zsh", "-zsh", "bash", "-bash", "fish", "-fish"} then
+            write text (item 1 of argv) newline NO
+            return
+          end if
+          delay 0.1
+        end repeat
+      end tell
     end tell
+    error "no shell prompt"
   end run
   """
 

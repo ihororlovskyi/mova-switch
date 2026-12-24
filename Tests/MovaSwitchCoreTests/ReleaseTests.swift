@@ -12,6 +12,10 @@ struct AppVersionTests {
     #expect(version.releaseLine == "Released 24 Dec 2026")
   }
 
+  @Test func dayHasTwoDigits() {
+    #expect(AppVersion(info: ["AppBuildDate": "2026-12-04"]).releaseLine == "Released 04 Dec 2026")
+  }
+
   @Test func missingKeysHideTheirParts() {
     let version = AppVersion(info: ["CFBundleShortVersionString": "0.0.2", "AppBuildDate": "24.12.2026"])
     #expect(version.line == "Version 0.0.2")
@@ -65,25 +69,37 @@ struct UpdateCheckTests {
 struct UpdateMethodTests {
   private let app = UpdateMethod.application
 
-  @Test func homebrewNeedsTheCaskroom() {
-    let method = UpdateMethod.detect(bundlePath: app, sourceDirectory: nil) { $0.hasSuffix("Caskroom/mova-switch") }
+  private let release = AppVersion(info: ["CFBundleShortVersionString": "0.0.2"])
+
+  @Test func homebrewNeedsTheCaskroomOfThisVersion() {
+    let method = UpdateMethod.detect(bundlePath: app, sourceDirectory: nil, version: release) {
+      $0.hasSuffix("Caskroom/mova-switch/0.0.2")
+    }
     #expect(method.command == "brew update && brew upgrade --cask mova-switch")
-    #expect(UpdateMethod.detect(bundlePath: app, sourceDirectory: nil) { _ in false } == .unknown)
+    let leftover = UpdateMethod.detect(bundlePath: app, sourceDirectory: nil, version: release) {
+      $0.hasSuffix("Caskroom/mova-switch/0.0.1")
+    }
+    #expect(leftover == .unknown)
+  }
+
+  @Test func releaseCandidateNeverGetsTheHomebrewCommand() {
+    let candidate = AppVersion(info: ["CFBundleShortVersionString": "0.0.2", "AppPrerelease": "rc1"])
+    #expect(UpdateMethod.detect(bundlePath: app, sourceDirectory: nil, version: candidate) { _ in true } == .unknown)
   }
 
   @Test func cloneStampWinsOverALeftoverCaskroom() {
-    let method = UpdateMethod.detect(bundlePath: app, sourceDirectory: "/Users/me/my code") { _ in true }
+    let method = UpdateMethod.detect(bundlePath: app, sourceDirectory: "/Users/me/my code", version: release) { _ in true }
     #expect(method.command == "(cd '/Users/me/my code' && sh install.sh update)")
   }
 
   @Test(arguments: ["relative/path", "/it's", "/two\nlines"])
   func unsafeFoldersGiveNoCommand(folder: String) {
-    #expect(UpdateMethod.detect(bundlePath: app, sourceDirectory: folder) { _ in true } == .unknown)
+    #expect(UpdateMethod.detect(bundlePath: app, sourceDirectory: folder, version: release) { _ in true } == .unknown)
   }
 
   @Test func missingCloneOrOtherPlaceGivesNoCommand() {
-    #expect(UpdateMethod.detect(bundlePath: app, sourceDirectory: "/gone") { _ in false }.command == nil)
-    #expect(UpdateMethod.detect(bundlePath: "/tmp/MovaSwitch.app", sourceDirectory: nil) { _ in true } == .unknown)
+    #expect(UpdateMethod.detect(bundlePath: app, sourceDirectory: "/gone", version: release) { _ in false }.command == nil)
+    #expect(UpdateMethod.detect(bundlePath: "/tmp/MovaSwitch.app", sourceDirectory: nil, version: release) { _ in true } == .unknown)
   }
 }
 
@@ -121,9 +137,28 @@ struct SettingsAndHistoryTests {
     #expect(entries.first?.text == "слово 1\n\"a\"")
     let mode = try FileManager.default.attributesOfItem(atPath: history.file.path)[.posixPermissions] as? Int
     #expect(mode == 0o600)
+    // Each write replaces the file as a whole and leaves nothing beside it.
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path) == ["corrections.jsonl"])
     #expect(history.clear())
     #expect(history.isEmpty)
     #expect(history.entries().isEmpty)
+  }
+
+  @Test func failedWriteKeepsTheEarlierHistory() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let files = FileManager.default
+    defer {
+      try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+      try? files.removeItem(at: folder)
+    }
+    let history = CorrectionHistory(file: folder.appendingPathComponent("corrections.jsonl"))
+    history.record("перше")
+    #expect(history.entries().count == 1)
+    try files.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
+    history.record("друге")
+    #expect(history.entries().map(\.text) == ["перше"])
+    // MS-03: a file that cannot be removed is reported, so the app can say so.
+    #expect(!history.clear())
   }
 
   @Test(arguments: [(0, "0"), (7, "7"), (42, "42"), (99, "99"), (100, "99+"), (127, "99+")])

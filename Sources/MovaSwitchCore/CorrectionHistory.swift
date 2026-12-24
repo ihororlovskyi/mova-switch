@@ -23,8 +23,9 @@ public final class CorrectionHistory: @unchecked Sendable {
       .appendingPathComponent("com.ihororlovskyi.mova-switch/corrections.jsonl")
   }
 
+  /// Does not wait for a write in progress: the file is only ever replaced as a whole.
   public var isEmpty: Bool {
-    queue.sync { !FileManager.default.fileExists(atPath: file.path) }
+    !FileManager.default.fileExists(atPath: file.path)
   }
 
   public func entries() -> [Entry] {
@@ -43,8 +44,11 @@ public final class CorrectionHistory: @unchecked Sendable {
   @discardableResult
   public func clear() -> Bool {
     queue.sync {
-      try? FileManager.default.removeItem(at: file)
-      return !FileManager.default.fileExists(atPath: file.path)
+      let files = FileManager.default
+      // A write cut off by a crash leaves a draft, which holds words too.
+      try? files.removeItem(at: file.appendingPathExtension("new"))
+      try? files.removeItem(at: file)
+      return !files.fileExists(atPath: file.path) && !files.fileExists(atPath: file.path + ".new")
     }
   }
 
@@ -66,13 +70,18 @@ public final class CorrectionHistory: @unchecked Sendable {
     let files = FileManager.default
     let folder = file.deletingLastPathComponent()
     try? files.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-    // Created private before the words go in; rewriting in place keeps the mode.
-    if !files.fileExists(atPath: file.path) {
-      files.createFile(atPath: file.path, contents: nil, attributes: [.posixPermissions: 0o600])
+    // The new content goes into a private file beside the old one and replaces it in one
+    // step, so a failed or interrupted write keeps the earlier history.
+    let draft = folder.appendingPathComponent(file.lastPathComponent + ".new")
+    defer { try? files.removeItem(at: draft) }
+    guard files.createFile(atPath: draft.path, contents: nil, attributes: [.posixPermissions: 0o600]),
+          let handle = try? FileHandle(forWritingTo: draft) else { return }
+    do {
+      try handle.write(contentsOf: data)
+      try handle.close()
+    } catch {
+      return
     }
-    guard let handle = try? FileHandle(forWritingTo: file) else { return }
-    defer { try? handle.close() }
-    try? handle.truncate(atOffset: 0)
-    try? handle.write(contentsOf: data)
+    _ = rename(draft.path, file.path)
   }
 }

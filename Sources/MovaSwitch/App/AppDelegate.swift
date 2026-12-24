@@ -28,7 +28,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
       icon: NSApp.applicationIconImage,
       method: .detect(
         bundlePath: Bundle.main.bundlePath,
-        sourceDirectory: Bundle.main.object(forInfoDictionaryKey: "AppSourceDirectory") as? String
+        sourceDirectory: Bundle.main.object(forInfoDictionaryKey: "AppSourceDirectory") as? String,
+        version: version
       )
     )
     updater.onStateChange = { [weak self] _ in self?.aboutWindow?.update(availableTag: self?.updater.availableTag) }
@@ -66,6 +67,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
       retryTimer = nil
     }
     refresh()
+    // A permission may have just been granted. Not done after a correction: typing must not wait.
+    if settingsWindow?.isVisible == true { refreshSettings() }
   }
 
   private func refresh() {
@@ -80,7 +83,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
       isTapRunning: monitor.isRunning,
       missingDictionaries: corrector.missingDictionaries.map { String(describing: $0).capitalized }
     ))
-    if settingsWindow?.isVisible == true { refreshSettings() }
   }
 
   private func setEnabled(_ isEnabled: Bool) {
@@ -124,7 +126,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     settingsModel.loginNote = LoginItem.note
     settingsModel.isEnabled = settings.isEnabled
     settingsModel.recordsWords = settings.recordsWords
-    settingsModel.hasHistory = !history.isEmpty
+    // While recording is on, a fix may add words at any moment: keep the button usable.
+    settingsModel.hasHistory = settings.recordsWords || !history.isEmpty
     settingsModel.canListen = Permissions.canListen
     settingsModel.canPost = Permissions.canPost
   }
@@ -144,6 +147,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     refreshSettings()
   }
 
+  private func reportHistoryNotCleared() {
+    let alert = NSAlert()
+    alert.messageText = "The recorded words were not cleared"
+    alert.informativeText = "macOS did not let MovaSwitch remove \(history.file.path). Delete the file by hand."
+    // After the confirmation sheet has closed.
+    DispatchQueue.main.async { [weak self] in
+      guard let window = self?.settingsWindow else { return }
+      alert.beginSheetModal(for: window)
+    }
+  }
+
   private func confirmClearHistory() {
     guard let window = settingsWindow, window.attachedSheet == nil else { return }
     let alert = NSAlert()
@@ -154,8 +168,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     // A sheet, so the menu and typing fixes keep working.
     alert.beginSheetModal(for: window) { [weak self] response in
       guard response == .alertFirstButtonReturn else { return }
-      self?.history.clear()
-      self?.refreshSettings()
+      guard let self else { return }
+      if !history.clear() { reportHistoryNotCleared() }
+      refreshSettings()
     }
   }
 }

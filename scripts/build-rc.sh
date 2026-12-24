@@ -17,6 +17,15 @@ if [ -n "$(git -C "$PROJECT_ROOT" status --porcelain)" ]; then
   exit 1
 fi
 
+COMMIT=$(git -C "$PROJECT_ROOT" rev-parse --short=7 HEAD)
 unset MOVASWITCH_SOURCE_DIR
 MOVASWITCH_PRERELEASE="rc$NUMBER" "$PROJECT_ROOT/scripts/build-app.sh" "$APP"
+# The tree or HEAD may have changed while compiling: such a build is not of the commit.
+if [ "$(git -C "$PROJECT_ROOT" rev-parse --short=7 HEAD)" != "$COMMIT" ] ||
+  [ -n "$(git -C "$PROJECT_ROOT" status --porcelain)" ] ||
+  [ "$(plutil -extract AppCommit raw "$APP/Contents/Info.plist" 2>/dev/null)" != "$COMMIT" ]; then
+  rm -rf "$APP"
+  echo "The sources changed during the build; nothing was kept. Run it again." >&2
+  exit 1
+fi
 codesign --verify --deep --strict "$APP"

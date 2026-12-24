@@ -40,7 +40,7 @@ public struct AppVersion: Equatable, Sendable {
     formatter.isLenient = false
     formatter.dateFormat = "yyyy-MM-dd"
     guard let date = formatter.date(from: buildDate), formatter.string(from: date) == buildDate else { return nil }
-    formatter.dateFormat = "d MMM yyyy"
+    formatter.dateFormat = "dd MMM yyyy"
     return "Released " + formatter.string(from: date)
   }
 
