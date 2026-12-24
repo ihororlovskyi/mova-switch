@@ -1,5 +1,6 @@
 import AppKit
 import CoreGraphics
+import MovaSwitchCore
 
 /// Input Monitoring lets the listen-only event tap see key presses; Accessibility
 /// lets the app post the backspaces and the corrected text.
@@ -7,12 +8,19 @@ enum Permissions {
   static var canListen: Bool { CGPreflightListenEventAccess() }
   static var canPost: Bool { CGPreflightPostEventAccess() }
 
-  /// Shows the system prompts (once per app) and opens both System Settings panes.
+  /// Shows the system prompt (once per app) and opens the System Settings page of the first
+  /// missing permission. Calling it again after that one is allowed moves on to the next.
   static func request() {
-    if !canListen { _ = CGRequestListenEventAccess() }
-    if !canPost { _ = CGRequestPostEventAccess() }
-    if !canListen { open("Privacy_ListenEvent") }
-    if !canPost { open("Privacy_Accessibility") }
+    switch MissingPermission.first(canListen: canListen, canPost: canPost) {
+    case .inputMonitoring:
+      _ = CGRequestListenEventAccess()
+      open("Privacy_ListenEvent")
+    case .accessibility:
+      _ = CGRequestPostEventAccess()
+      open("Privacy_Accessibility")
+    case nil:
+      break
+    }
   }
 
   private static func open(_ anchor: String) {

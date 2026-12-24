@@ -63,7 +63,10 @@ struct SettingsView: View {
   }
 
   private func row(_ title: String, _ value: Bool, set: @escaping (Bool) -> Void) -> some View {
-    LabeledContent(title) {
+    // Not LabeledContent: it aligns by text baseline, which lifts a checkbox without a label.
+    HStack(alignment: .center) {
+      Text(title).accessibilityHidden(true)
+      Spacer()
       Toggle(title, isOn: binding(value, set: set))
         .toggleStyle(.checkbox)
         .labelsHidden()

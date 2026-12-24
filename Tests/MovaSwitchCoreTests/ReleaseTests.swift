@@ -128,6 +128,14 @@ struct SettingsAndHistoryTests {
     #expect(settings.noteLaunch(of: "0.0.2 a"))
     #expect(!settings.noteLaunch(of: "0.0.2 a"))
     #expect(settings.noteLaunch(of: "0.0.2 b"))
+    #expect(!settings.noteLaunch(of: "0.0.2 a"))
+  }
+
+  @Test func onePermissionPageAtATime() {
+    #expect(MissingPermission.first(canListen: false, canPost: false) == .inputMonitoring)
+    #expect(MissingPermission.first(canListen: false, canPost: true) == .inputMonitoring)
+    #expect(MissingPermission.first(canListen: true, canPost: false) == .accessibility)
+    #expect(MissingPermission.first(canListen: true, canPost: true) == nil)
   }
 
   @Test func historyIsPrivateCappedAndClearable() throws {

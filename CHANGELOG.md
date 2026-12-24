@@ -10,7 +10,7 @@
    iTerm prompt, or offers to copy it; it never runs the command.
 3. Correction history: **Record corrected words** is off by default, stays on this Mac
    and is removed with **Clear History…**.
-4. The first launch of a new build opens the missing permission pages.
+4. The first launch of a new build opens the page of the first missing permission.
 
 ### Changed
 

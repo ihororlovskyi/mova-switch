@@ -35,8 +35,12 @@ final class Updater: NSObject {
   /// The one terminal used for the current check result.
   private var usedTerminal: String?
   private var didLaunch = false
+  /// Whether the command of the current check result reached the prompt.
+  private var isTyped = false
   /// Counts the checks, so an answer that arrives late cannot change a newer result.
   private var checkNumber = 0
+  private static let typedHint =
+    "The command is typed into the terminal. Press Return there to run it, or copy it if it is not at the prompt."
   private static let pasteHint = "Copy the command, paste it in the terminal and press Return."
   private static let launchFailedHint =
     "The terminal did not open. Try again, or open it yourself and paste the command."
@@ -88,6 +92,7 @@ final class Updater: NSObject {
     sentCommand = nil
     usedTerminal = nil
     didLaunch = false
+    isTyped = false
     checkNumber += 1
     copyRow.isHidden = true
     render()
@@ -135,13 +140,15 @@ final class Updater: NSObject {
       guard availableTag != nil, sentCommand == command else { return }
       // Kept after a successful try too: a shell may still be reading something else.
       copyRow.isHidden = false
-      hint.stringValue = prepared
-        ? "The command is typed into the terminal. Press Return there to run it, or copy it if it is not at the prompt."
-        : Self.pasteHint
+      isTyped = prepared
+      hint.stringValue = preparedHint
       hint.isHidden = false
       fit()
     }
   }
+
+  /// Never asks to paste a command that is already at the prompt.
+  private var preparedHint: String { isTyped ? Self.typedHint : Self.pasteHint }
 
   @objc private func copyCommand() {
     guard let command = method.command else { return }
@@ -165,7 +172,7 @@ final class Updater: NSObject {
         if opened {
           // Takes back the message of an earlier failed try.
           guard hint.stringValue == Self.launchFailedHint else { return }
-          hint.stringValue = Self.pasteHint
+          hint.stringValue = preparedHint
         } else {
           didLaunch = false
           hint.stringValue = Self.launchFailedHint

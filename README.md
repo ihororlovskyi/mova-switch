@@ -149,8 +149,8 @@ MovaSwitch needs two permissions in System Settings > Privacy & Security:
 1. **Input Monitoring** - to see key presses.
 2. **Accessibility** - to type the corrected word.
 
-The first launch of a new build opens the missing permission pages. You can also click
-the A / Ї icon in the menu bar and choose **Open Privacy Settings...**. Switch
+The first launch of a new build opens the page of the first missing permission. For the
+next one, click the A / Ї icon in the menu bar and choose **Open Privacy Settings...**. Switch
 MovaSwitch on in both lists, then quit and reopen it. The menu and Settings show the
 state of each permission.
 

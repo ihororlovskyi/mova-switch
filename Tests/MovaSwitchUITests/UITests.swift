@@ -129,12 +129,13 @@ struct UpdaterTests {
     #expect(prepared == 2)
   }
 
-  @Test func failedOpenCanBeTriedAgain() async throws {
+  @Test(arguments: [false, true])
+  func failedOpenCanBeTriedAgain(isTyped: Bool) async throws {
     var launches = 0
     let updater = Updater(
       version: AppVersion(info: info), icon: NSImage(), method: .homebrew,
       fetch: { _ in answer("v0.0.3") }, open: { _ in },
-      prepare: { _, _ in false }, terminalID: { "com.apple.Terminal" }, focus: { _ in },
+      prepare: { _, _ in isTyped }, terminalID: { "com.apple.Terminal" }, focus: { _ in },
       launch: { _ in
         launches += 1
         return launches > 1
@@ -144,13 +145,15 @@ struct UpdaterTests {
     await updater.task?.value
     updater.runInTerminal()
     try await Task.sleep(for: .milliseconds(100))
+    let before = updater.hint.stringValue
+    #expect(before.hasPrefix(isTyped ? "The command is typed" : "Copy the command"))
     let openTerminal = try #require(updater.copyRow.views.last as? NSButton)
     openTerminal.performClick(nil)
     try await Task.sleep(for: .milliseconds(100))
     #expect(updater.hint.stringValue.hasPrefix("The terminal did not open"))
     openTerminal.performClick(nil)
     try await Task.sleep(for: .milliseconds(100))
-    #expect(updater.hint.stringValue == "Copy the command, paste it in the terminal and press Return.")
+    #expect(updater.hint.stringValue == before)
     openTerminal.performClick(nil)
     try await Task.sleep(for: .milliseconds(100))
     #expect(launches == 2)
