@@ -26,7 +26,11 @@ final class Updater: NSObject {
   private let fetch: @MainActor (URL) async throws -> (Data, URLResponse)
   private let open: (URL) -> Void
   private let prepare: @MainActor (String) async -> Bool
+  private let focusTerminal: @MainActor () -> Void
   private(set) var task: Task<Void, Never>?
+  /// The command already handed to the terminal for the current check result.
+  private var sentCommand: String?
+  private var isPreparing = false
 
   init(
     version: AppVersion,
@@ -34,7 +38,8 @@ final class Updater: NSObject {
     method: UpdateMethod,
     fetch: @escaping @MainActor (URL) async throws -> (Data, URLResponse) = Updater.download,
     open: @escaping (URL) -> Void = { NSWorkspace.shared.open($0) },
-    prepare: @escaping @MainActor (String) async -> Bool = { await TerminalLauncher.prepare($0) }
+    prepare: @escaping @MainActor (String) async -> Bool = { await TerminalLauncher.prepare($0) },
+    focusTerminal: @escaping @MainActor () -> Void = { TerminalLauncher.open() }
   ) {
     self.version = version
     self.icon = icon
@@ -42,6 +47,7 @@ final class Updater: NSObject {
     self.fetch = fetch
     self.open = open
     self.prepare = prepare
+    self.focusTerminal = focusTerminal
     super.init()
   }
 
@@ -65,6 +71,7 @@ final class Updater: NSObject {
   @objc func check() {
     guard state != .checking else { return }
     state = .checking
+    sentCommand = nil
     copyRow.isHidden = true
     render()
     task = Task {
@@ -90,13 +97,25 @@ final class Updater: NSObject {
     open(Self.releases.appendingPathComponent("tag/" + availableTag))
   }
 
-  /// Only places the command at the prompt. The user starts it with Return.
-  @objc private func runInTerminal() {
-    guard availableTag != nil, let command = method.command else { return }
+  /// Only places the command at the prompt. The user starts it with Return. A repeated click
+  /// brings the terminal forward: one check result never opens a second window.
+  @objc func runInTerminal() {
+    guard availableTag != nil, let command = method.command, !isPreparing else { return }
+    if sentCommand == command {
+      focusTerminal()
+      return
+    }
+    sentCommand = command
+    isPreparing = true
     runButton.isEnabled = false
     Task {
       let prepared = await prepare(command)
-      guard availableTag != nil else { return }
+      isPreparing = false
+      // A check started meanwhile has its own result to show.
+      guard availableTag != nil, sentCommand == command else {
+        runButton.isEnabled = availableTag != nil
+        return
+      }
       runButton.isEnabled = true
       // Kept after a successful try too: a shell may still be reading something else.
       copyRow.isHidden = false
@@ -114,7 +133,7 @@ final class Updater: NSObject {
     NSPasteboard.general.setString(command, forType: .string)
   }
 
-  @objc private func openTerminal() { TerminalLauncher.open() }
+  @objc private func openTerminal() { focusTerminal() }
 
   private(set) lazy var releaseButton = button("View Release on GitHub", #selector(viewRelease))
   private(set) lazy var checkButton = button("Check for Updates", #selector(check))

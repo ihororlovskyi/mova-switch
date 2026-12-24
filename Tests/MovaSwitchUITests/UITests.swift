@@ -76,6 +76,63 @@ struct UpdaterTests {
     #expect(!updater.copyRow.isHidden && !updater.hint.isHidden)
   }
 
+  @Test(arguments: [true, false])
+  func repeatedClicksNeverOpenASecondTerminal(launcherSucceeds: Bool) async throws {
+    var prepared = 0
+    var focused = 0
+    let updater = Updater(
+      version: AppVersion(info: info), icon: NSImage(), method: .homebrew,
+      fetch: { _ in answer("v0.0.3") }, open: { _ in },
+      prepare: { _ in
+        prepared += 1
+        return launcherSucceeds
+      },
+      focusTerminal: { focused += 1 }
+    )
+    updater.check()
+    await updater.task?.value
+    // A double click: the second arrives before the terminal is ready.
+    updater.runInTerminal()
+    updater.runInTerminal()
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(prepared == 1)
+    #expect(focused == 0)
+    updater.runButton.performClick(nil)
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(prepared == 1)
+    #expect(focused == 1)
+    // A new check result may prepare again.
+    updater.check()
+    await updater.task?.value
+    updater.runButton.performClick(nil)
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(prepared == 2)
+  }
+
+  /// Return to stable: what a release candidate sees before and after its release is out.
+  @Test func releaseCandidateIsOfferedTheStableOfItsNumber() async {
+    var latest = "v0.0.1"
+    let candidate = AppVersion(info: info)
+    let method = UpdateMethod.detect(
+      bundlePath: UpdateMethod.application, sourceDirectory: nil, version: candidate, isPublished: false
+    ) { _ in true }
+    var opened: URL?
+    let updater = Updater(
+      version: candidate, icon: NSImage(), method: method,
+      fetch: { _ in answer(latest) }, open: { opened = $0 }, prepare: { _ in false }, focusTerminal: {}
+    )
+    updater.check()
+    await updater.task?.value
+    #expect(updater.availableTag == nil)
+    latest = "v0.0.2"
+    updater.check()
+    await updater.task?.value
+    #expect(updater.availableTag == "v0.0.2")
+    #expect(!updater.runButton.isEnabled)
+    updater.releaseButton.performClick(nil)
+    #expect(opened?.lastPathComponent == "v0.0.2")
+  }
+
   @Test func unknownInstallSuggestsNoCommand() async {
     let updater = makeUpdater(method: .unknown) { _ in answer("v0.0.3") }
     updater.check()
