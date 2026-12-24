@@ -51,6 +51,11 @@ enum TerminalLauncher {
     }
   }
 
+  /// Brings forward a terminal that is already running. Never starts one or opens a window.
+  static func focus(_ bundleID: String) {
+    NSRunningApplication.runningApplications(withBundleIdentifier: bundleID).first?.activate()
+  }
+
   static func open() {
     guard let app = preferred else { return }
     NSWorkspace.shared.openApplication(at: app, configuration: NSWorkspace.OpenConfiguration())

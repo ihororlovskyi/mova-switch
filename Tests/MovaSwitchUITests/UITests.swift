@@ -79,7 +79,9 @@ struct UpdaterTests {
   @Test(arguments: [true, false])
   func repeatedClicksNeverOpenASecondTerminal(launcherSucceeds: Bool) async throws {
     var prepared = 0
-    var focused = 0
+    var focused: [String] = []
+    var launched = 0
+    var preferred = "com.googlecode.iterm2"
     let updater = Updater(
       version: AppVersion(info: info), icon: NSImage(), method: .homebrew,
       fetch: { _ in answer("v0.0.3") }, open: { _ in },
@@ -87,7 +89,7 @@ struct UpdaterTests {
         prepared += 1
         return launcherSucceeds
       },
-      focusTerminal: { focused += 1 }
+      terminalID: { preferred }, focus: { focused.append($0) }, launchTerminal: { launched += 1 }
     )
     updater.check()
     await updater.task?.value
@@ -96,17 +98,45 @@ struct UpdaterTests {
     updater.runInTerminal()
     try await Task.sleep(for: .milliseconds(100))
     #expect(prepared == 1)
-    #expect(focused == 0)
+    #expect(focused.isEmpty)
+    // Another default terminal chosen since: the one that got the command comes forward.
+    preferred = "com.apple.Terminal"
     updater.runButton.performClick(nil)
     try await Task.sleep(for: .milliseconds(100))
     #expect(prepared == 1)
-    #expect(focused == 1)
+    #expect(focused == ["com.googlecode.iterm2"])
+    #expect(launched == 0)
+    // The fallback only opens the terminal; it never prepares the command.
+    try #require(updater.copyRow.views.last as? NSButton).performClick(nil)
+    #expect(launched == 1)
+    #expect(prepared == 1)
     // A new check result may prepare again.
     updater.check()
     await updater.task?.value
     updater.runButton.performClick(nil)
     try await Task.sleep(for: .milliseconds(100))
     #expect(prepared == 2)
+  }
+
+  @Test func runStaysBusyWhileAnEarlierAttemptIsStillPreparing() async throws {
+    var finish: CheckedContinuation<Bool, Never>?
+    let updater = Updater(
+      version: AppVersion(info: info), icon: NSImage(), method: .homebrew,
+      fetch: { _ in answer("v0.0.3") }, open: { _ in },
+      prepare: { _ in await withCheckedContinuation { finish = $0 } },
+      terminalID: { nil }, focus: { _ in }, launchTerminal: {}
+    )
+    updater.check()
+    await updater.task?.value
+    updater.runInTerminal()
+    try await Task.sleep(for: .milliseconds(100))
+    updater.check()
+    await updater.task?.value
+    #expect(!updater.runButton.isEnabled)
+    try #require(finish).resume(returning: true)
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(updater.runButton.isEnabled)
+    #expect(updater.copyRow.isHidden)
   }
 
   /// Return to stable: what a release candidate sees before and after its release is out.
@@ -119,7 +149,7 @@ struct UpdaterTests {
     var opened: URL?
     let updater = Updater(
       version: candidate, icon: NSImage(), method: method,
-      fetch: { _ in answer(latest) }, open: { opened = $0 }, prepare: { _ in false }, focusTerminal: {}
+      fetch: { _ in answer(latest) }, open: { opened = $0 }, prepare: { _ in false }, launchTerminal: {}
     )
     updater.check()
     await updater.task?.value
