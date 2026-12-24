@@ -57,6 +57,25 @@ struct UpdaterTests {
     #expect(opened?.absoluteString == "https://github.com/ihororlovskyi/mova-switch/releases/tag/v0.0.3")
   }
 
+  @Test func copyStaysAvailableAfterTypingIntoTheTerminal() async throws {
+    var prepared: [String] = []
+    let updater = Updater(
+      version: AppVersion(info: info), icon: NSImage(), method: .homebrew,
+      fetch: { _ in answer("v0.0.3") }, open: { _ in },
+      prepare: {
+        prepared.append($0)
+        return true
+      }
+    )
+    updater.check()
+    await updater.task?.value
+    #expect(updater.copyRow.isHidden)
+    updater.runButton.performClick(nil)
+    try await Task.sleep(for: .milliseconds(100))
+    #expect(prepared == ["brew update && brew upgrade --cask mova-switch"])
+    #expect(!updater.copyRow.isHidden && !updater.hint.isHidden)
+  }
+
   @Test func unknownInstallSuggestsNoCommand() async {
     let updater = makeUpdater(method: .unknown) { _ in answer("v0.0.3") }
     updater.check()

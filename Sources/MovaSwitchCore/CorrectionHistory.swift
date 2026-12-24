@@ -25,9 +25,19 @@ public final class CorrectionHistory: @unchecked Sendable {
       .appendingPathComponent("com.ihororlovskyi.mova-switch/corrections.jsonl")
   }
 
-  /// Does not wait for a write in progress: the file is only ever replaced as a whole.
+  /// True only when no words are on disk for certain: a file that cannot be looked at counts
+  /// as history, so it can still be cleared and the failure explained. Waits for pending writes.
   public var isEmpty: Bool {
-    ![file, draft].contains { FileManager.default.fileExists(atPath: $0.path) }
+    queue.sync {
+      [file, draft].allSatisfy { url in
+        do {
+          _ = try FileManager.default.attributesOfItem(atPath: url.path)
+          return false
+        } catch {
+          return (error as? CocoaError)?.code == .fileReadNoSuchFile
+        }
+      }
+    }
   }
 
   public func entries() -> [Entry] {

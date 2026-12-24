@@ -148,6 +148,14 @@ struct SettingsAndHistoryTests {
     #expect(history.entries().isEmpty)
   }
 
+  @Test func isEmptyWaitsForTheFirstWrite() {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let history = CorrectionHistory(file: folder.appendingPathComponent("corrections.jsonl"))
+    history.record("перше")
+    #expect(!history.isEmpty)
+  }
+
   @Test func leftoverDraftCountsAsHistoryAndIsCleared() throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let files = FileManager.default
@@ -179,6 +187,8 @@ struct SettingsAndHistoryTests {
     // Also when the folder cannot be searched and the file only looks absent.
     try files.setAttributes([.posixPermissions: 0o000], ofItemAtPath: folder.path)
     #expect(!history.clear())
+    // So Clear History stays available to try again.
+    #expect(!history.isEmpty)
   }
 
   @Test(arguments: [(0, "0"), (7, "7"), (42, "42"), (99, "99"), (100, "99+"), (127, "99+")])

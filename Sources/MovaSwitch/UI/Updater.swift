@@ -98,9 +98,10 @@ final class Updater: NSObject {
       let prepared = await prepare(command)
       guard availableTag != nil else { return }
       runButton.isEnabled = true
-      copyRow.isHidden = prepared
+      // Kept after a successful try too: a shell may still be reading something else.
+      copyRow.isHidden = false
       hint.stringValue = prepared
-        ? "The command is ready in the terminal. Press Return there to run it."
+        ? "The command is typed into the terminal. Press Return there to run it, or copy it if it is not at the prompt."
         : "Copy the command, paste it in the terminal and press Return."
       hint.isHidden = false
       fit()
