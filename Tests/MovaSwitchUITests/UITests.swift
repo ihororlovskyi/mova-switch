@@ -101,6 +101,15 @@ struct MenuTests {
     ])
   }
 
+  @Test func rebuildingKeepsTheSameRows() {
+    let menu = StatusMenu(actions: MenuActions())
+    menu.update(MenuState(canListen: true, canPost: true, isTapRunning: true))
+    let first = titles(menu.menu)
+    menu.update(MenuState(canListen: true, canPost: true, isTapRunning: true))
+    #expect(titles(menu.menu) == first)
+    #expect(menu.menu.items.filter { $0.view != nil }.count == 1)
+  }
+
   @Test func missingPermissionsAreNamed() {
     let menu = StatusMenu(actions: MenuActions())
     menu.update(MenuState(missingDictionaries: ["Ukrainian"]))
