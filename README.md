@@ -36,16 +36,33 @@ Status: prototype 0.0.2. Apple Silicon, macOS 14 or later.
    on the Mac; the menu names the missing one. macOS downloads the dictionary after
    the language is added in System Settings > Keyboard > Text Input > Edit > Spelling.
 
+## Menu bar and windows
+
+The menu bar icon is an A / Ї switch with the number of fixes since launch in its corner
+(`99+` from 100). The menu shows the exact number, the Enabled toggle and the state of
+both permissions, and opens:
+
+1. **Settings…** - Launch at Login, Enabled, the correction history and the permissions.
+2. **Check for Updates…** - compares this copy with the latest GitHub release.
+3. **About MovaSwitch** - version, commit, release date and links.
+
 ## Privacy
 
 MovaSwitch sees every key press, so it is built to forget them: the current word
 lives only in memory until the next Space (a short ambiguous word until the word
-after it is judged), nothing is written to disk or logs,
-and the app makes no network requests.
+after it is judged), and typed text is not logged.
+
+**Record corrected words** in Settings is off by default. When you switch it on, the
+corrected text of each fix and its time are saved on this Mac only, in
+`~/Library/Application Support/com.ihororlovskyi.mova-switch/corrections.jsonl`
+(readable by your user, the last 1000 fixes). It may contain anything you type.
+**Clear History…** deletes the file.
+
+The only network request is the update check: it asks GitHub for the latest release
+when you choose **Check for Updates…** or click **Check for Updates** in its window.
+Nothing about your typing is sent.
 
 ## Install
-
-### Homebrew (recommended)
 
 ```sh
 brew tap ihororlovskyi/tap
@@ -58,14 +75,29 @@ System Settings > Privacy & Security and choose **Open Anyway**. Then allow the 
 described in [Permissions](#permissions). If you installed MovaSwitch from a clone, run
 `./install.sh uninstall` first.
 
-Update and remove it with Homebrew too:
+<details>
+<summary>Update</summary>
 
 ```sh
-brew upgrade --cask mova-switch
-brew uninstall --cask mova-switch
+brew update && brew upgrade --cask mova-switch
 ```
 
 After an update allow the app again: see [Permissions](#permissions).
+
+</details>
+
+<details>
+<summary>Uninstall</summary>
+
+```sh
+brew uninstall --cask mova-switch
+```
+
+The settings stay in `~/Library/Preferences/com.ihororlovskyi.mova-switch.plist` and the
+recorded words, if any, in the folder named in [Privacy](#privacy): delete them by hand,
+or use **Clear History…** before you uninstall.
+
+</details>
 
 ### From a clone
 
@@ -78,7 +110,8 @@ cd mova-switch
 It needs Xcode 16 and XcodeGen (`brew install xcodegen`). Then allow the app as described
 in [Permissions](#permissions).
 
-### Update a clone
+<details>
+<summary>Update a clone</summary>
 
 ```sh
 ./install.sh update
@@ -86,21 +119,27 @@ in [Permissions](#permissions).
 
 It pulls the current branch and reinstalls the app only when the build has changed.
 
-### Uninstall a clone
+</details>
+
+<details>
+<summary>Uninstall a clone</summary>
 
 ```sh
 ./install.sh uninstall
 ```
 
-This also removes the settings and the permissions.
+This also removes the settings, the recorded words and the permissions.
+
+</details>
 
 ## Build
 
 Requires Xcode 16 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```sh
-scripts/test.sh       # detector unit tests
-scripts/build-app.sh  # ad-hoc signed build/MovaSwitch.app
+scripts/test.sh        # unit tests of the detector, updates, history and views
+scripts/build-app.sh   # ad-hoc signed build/MovaSwitch.app
+scripts/build-rc.sh 1  # release candidate of a clean commit in build/rc/
 ```
 
 ## Permissions
@@ -110,9 +149,10 @@ MovaSwitch needs two permissions in System Settings > Privacy & Security:
 1. **Input Monitoring** - to see key presses.
 2. **Accessibility** - to type the corrected word.
 
-Open the app (Finder or `open build/MovaSwitch.app`), click the keyboard icon in
-the menu bar, choose **Open Privacy Settings...**, switch MovaSwitch on in both
-lists, then quit and reopen it. The menu shows the state of each permission.
+The first launch of a new build opens the missing permission pages. You can also click
+the A / Ї icon in the menu bar and choose **Open Privacy Settings...**. Switch
+MovaSwitch on in both lists, then quit and reopen it. The menu and Settings show the
+state of each permission.
 
 The build is ad-hoc signed, so macOS ties the permission to this exact build.
 `install.sh` resets the permissions when it installs a changed build, so allow the app

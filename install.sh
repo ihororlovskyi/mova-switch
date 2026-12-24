@@ -57,7 +57,7 @@ install_app() {
     exit 1
   fi
   lock
-  "$PROJECT_ROOT/scripts/build-app.sh"
+  MOVASWITCH_SOURCE_DIR="$PROJECT_ROOT" "$PROJECT_ROOT/scripts/build-app.sh"
 
   if [ -d "$APP" ] && [ "$(code_hash "$APP")" = "$(code_hash "$BUILD")" ]; then
     echo "$NAME is up to date."
@@ -93,6 +93,7 @@ case "${1:-install}" in
     pkill -x "$NAME" 2>/dev/null || true
     rm -rf "$APP"
     defaults delete "$BUNDLE_ID" >/dev/null 2>&1 || true
+    rm -rf "$HOME/Library/Application Support/$BUNDLE_ID"
     reset_permissions
     echo "Removed $NAME."
     ;;

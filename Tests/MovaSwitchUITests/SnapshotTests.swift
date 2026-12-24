@@ -1,0 +1,135 @@
+import AppKit
+import MovaSwitchCore
+import Testing
+
+/// Renders the real views offscreen to PNG files, for review by eye:
+/// TEST_RUNNER_MOVASWITCH_SNAPSHOTS=<folder> scripts/test.sh
+@MainActor
+@Suite(.enabled(if: ProcessInfo.processInfo.environment["MOVASWITCH_SNAPSHOTS"] != nil), .serialized)
+struct SnapshotTests {
+  private let folder = URL(fileURLWithPath: ProcessInfo.processInfo.environment["MOVASWITCH_SNAPSHOTS"] ?? "/")
+  private let icon = NSImage(contentsOf: URL(fileURLWithPath: #filePath)
+    .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    .appendingPathComponent("Sources/MovaSwitch/Resources/AppIcon.icns"))!
+  private let version = AppVersion(info: [
+    "CFBundleShortVersionString": "0.0.2", "AppPrerelease": "rc1",
+    "AppCommit": "abc1234", "AppBuildDate": "2026-12-24",
+  ])
+  private let appearances: [(String, NSAppearance.Name)] = [("light", .aqua), ("dark", .darkAqua)]
+
+  private func write(_ bitmap: NSBitmapImageRep, _ name: String) throws {
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try bitmap.representation(using: .png, properties: [:])!.write(to: folder.appendingPathComponent(name + ".png"))
+  }
+
+  private func bitmap(_ size: NSSize, scale: CGFloat) -> NSBitmapImageRep {
+    let bitmap = NSBitmapImageRep(
+      bitmapDataPlanes: nil, pixelsWide: Int(size.width * scale), pixelsHigh: Int(size.height * scale),
+      bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+      colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+    )!
+    bitmap.size = size
+    return bitmap
+  }
+
+  /// The window with its title bar, never ordered on screen.
+  private func snapshot(_ window: NSWindow, _ name: String, _ appearance: NSAppearance.Name) async throws {
+    window.appearance = NSAppearance(named: appearance)
+    // SwiftUI lays out on the next turns of the run loop.
+    for _ in 0..<5 {
+      window.contentView?.layoutSubtreeIfNeeded()
+      try await Task.sleep(for: .milliseconds(60))
+    }
+    let view = window.contentView!.superview!
+    let image = bitmap(view.bounds.size, scale: 2)
+    view.cacheDisplay(in: view.bounds, to: image)
+    try write(image, name)
+  }
+
+  @Test func statusIcons() throws {
+    for scale in [1.0, 2.0, 8.0] {
+      for (mode, _) in appearances {
+        let dark = mode == "dark"
+        let images = [0, 7, 42, 99, 100].map { StatusIcon.image(count: $0) }
+        let size = NSSize(width: images.reduce(8) { $0 + $1.size.width + 8 }, height: 24)
+        let sheet = bitmap(size, scale: scale)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: sheet)
+        (dark ? NSColor(white: 0.15, alpha: 1) : .white).setFill()
+        NSRect(origin: .zero, size: size).fill()
+        var x: CGFloat = 8
+        for image in images {
+          let tinted = NSImage(size: image.size, flipped: false) { rect in
+            image.draw(in: rect)
+            (dark ? NSColor.white : .black).setFill()
+            rect.fill(using: .sourceAtop)
+            return true
+          }
+          tinted.draw(in: NSRect(x: x, y: 1, width: image.size.width, height: image.size.height))
+          x += image.size.width + 8
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        try write(sheet, "menubar-\(mode)-\(Int(scale))x")
+      }
+    }
+  }
+
+  @Test func about() async throws {
+    for (mode, appearance) in appearances {
+      for tag in [nil, "v0.0.3"] {
+        let about = AboutWindow(version: version, icon: icon, showUpdates: {}, open: { _ in })
+        about.update(availableTag: tag)
+        try await snapshot(about.window, "about-\(tag == nil ? "plain" : "update")-\(mode)", appearance)
+      }
+    }
+  }
+
+  @Test func settings() async throws {
+    for (mode, appearance) in appearances {
+      for granted in [true, false] {
+        let model = SettingsModel()
+        model.isEnabled = true
+        model.launchesAtLogin = granted
+        model.canListen = granted
+        model.canPost = granted
+        model.recordsWords = !granted
+        model.hasHistory = !granted
+        let window = SettingsWindow.make(model: model)
+        try await snapshot(window, "settings-\(granted ? "default" : "not-allowed")-\(mode)", appearance)
+      }
+    }
+  }
+
+  @Test func updates() async throws {
+    let answers: [(String, UpdateMethod, String?, Int)] = [
+      ("available", .homebrew, "v0.0.3", 200), ("available-clone", .clone("/Users/me/mova-switch"), "v0.0.3", 200),
+      ("available-unknown", .unknown, "v0.0.3", 200), ("current", .homebrew, "v0.0.1", 200),
+      ("limited", .homebrew, "v0.0.1", 403), ("offline", .homebrew, nil, 0),
+    ]
+    for (mode, appearance) in appearances {
+      for (name, method, tag, status) in answers + [("checking", .homebrew, "", 0)] {
+        let updater = Updater(version: version, icon: icon, method: method, fetch: { url in
+          if name == "checking" { try await Task.sleep(for: .seconds(60)) }
+          guard let tag else { throw URLError(.notConnectedToInternet) }
+          return (Data(#"{"tag_name":"\#(tag)","draft":false,"prerelease":false}"#.utf8),
+                  HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: nil)!)
+        }, open: { _ in }, prepare: { _ in false })
+        updater.check()
+        if name != "checking" { await updater.task?.value }
+        try await snapshot(updater.window, "updates-\(name)-\(mode)", appearance)
+        updater.task?.cancel()
+      }
+    }
+  }
+
+  /// Menus cannot be drawn offscreen; this lists the rows the real menu holds.
+  @Test func menuRows() throws {
+    let menu = StatusMenu(actions: MenuActions())
+    menu.update(MenuState(version: version.full, correctionCount: 127, canListen: true, canPost: true, isTapRunning: true))
+    let rows = menu.menu.items.filter { $0.view == nil }.map {
+      $0.isSeparatorItem ? "---" : "\($0.state == .on ? "✓ " : "")\($0.title)  \($0.keyEquivalent)"
+    }
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try rows.joined(separator: "\n").write(to: folder.appendingPathComponent("menu.txt"), atomically: true, encoding: .utf8)
+  }
+}

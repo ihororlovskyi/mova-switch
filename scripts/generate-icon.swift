@@ -1,35 +1,59 @@
 #!/usr/bin/env swift
-// Draws the temporary app icon: scripts/generate-icon.swift [preview.png]
+// Draws the app icon, an A / Ї switch: scripts/generate-icon.swift [preview.png]
 import AppKit
 
 let output = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
   .deletingLastPathComponent().appendingPathComponent("Sources/MovaSwitch/Resources/AppIcon.icns")
-let background = NSGradient(
-  starting: NSColor(srgbRed: 0.83, green: 0.835, blue: 0.847, alpha: 1), ending: .white
-)!
-let dark = NSGradient(
-  starting: NSColor(srgbRed: 0.063, green: 0.067, blue: 0.078, alpha: 1),
-  ending: NSColor(srgbRed: 0.224, green: 0.227, blue: 0.243, alpha: 1)
-)!
-let ink = NSColor(srgbRed: 0.153, green: 0.157, blue: 0.169, alpha: 1)
 
-func drawKey(_ letter: String, in rect: NSRect, fill: NSGradient, text: NSColor) {
-  let key = NSBezierPath(roundedRect: rect, xRadius: 80, yRadius: 80)
-  fill.draw(in: key, angle: 90)
-  ink.setStroke()
-  key.lineWidth = 24
-  key.stroke()
-  let label = NSAttributedString(string: letter, attributes: [
-    .font: NSFont(name: "Helvetica-Bold", size: 240)!, .foregroundColor: text,
-  ])
-  let size = label.size()
-  label.draw(at: NSPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2))
+func gray(_ white: CGFloat, _ alpha: CGFloat = 1) -> NSColor {
+  NSColor(srgbRed: white, green: white, blue: white, alpha: alpha)
 }
 
-func drawSymbol() {
-  drawKey("A", in: NSRect(x: 190, y: 484, width: 350, height: 350), fill: dark, text: .white)
-  let light = NSGradient(starting: .white, ending: .white)!
-  drawKey("Ї", in: NSRect(x: 484, y: 190, width: 350, height: 350), fill: light, text: ink)
+/// Fills a shape with a vertical gradient, casting a soft shadow. `scale` converts the
+/// shadow, which Core Graphics measures in pixels.
+func drawShape(_ path: NSBezierPath, top: CGFloat, bottom: CGFloat, shadow: (CGFloat, CGFloat, CGFloat)?,
+               scale: CGFloat) {
+  if let (offset, blur, alpha) = shadow {
+    NSGraphicsContext.saveGraphicsState()
+    let cast = NSShadow()
+    cast.shadowOffset = NSSize(width: 0, height: -offset * scale)
+    cast.shadowBlurRadius = blur * scale
+    cast.shadowColor = gray(0, alpha)
+    cast.set()
+    gray(bottom).setFill()
+    path.fill()
+    NSGraphicsContext.restoreGraphicsState()
+  }
+  NSGradient(starting: gray(bottom), ending: gray(top))!.draw(in: path, angle: 90)
+}
+
+func capsule(_ rect: NSRect) -> NSBezierPath {
+  NSBezierPath(roundedRect: rect, xRadius: rect.height / 2, yRadius: rect.height / 2)
+}
+
+func drawIcon(scale: CGFloat) {
+  let tile = NSBezierPath(roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 185, yRadius: 185)
+  drawShape(tile, top: 0.26, bottom: 0.07, shadow: (12, 28, 0.35), scale: scale)
+
+  // The track: a rim that catches light from below, then the recess.
+  let track = NSRect(x: 156, y: 307, width: 712, height: 410)
+  drawShape(capsule(track.insetBy(dx: -10, dy: -10)), top: 0.05, bottom: 0.38, shadow: nil, scale: scale)
+  drawShape(capsule(track), top: 0.04, bottom: 0.11, shadow: nil, scale: scale)
+
+  let knob = NSRect(x: 510, y: 342, width: 340, height: 340)
+  drawShape(NSBezierPath(ovalIn: knob), top: 0.98, bottom: 0.74, shadow: (14, 30, 0.6), scale: scale)
+  drawShape(NSBezierPath(ovalIn: knob.insetBy(dx: 14, dy: 14)), top: 0.9, bottom: 0.82, shadow: nil, scale: scale)
+
+  let font = NSFont.systemFont(ofSize: 236, weight: .bold)
+  let letter = NSAttributedString(string: "A", attributes: [.font: font, .foregroundColor: gray(1)])
+  letter.draw(at: NSPoint(x: 334 - letter.size().width / 2, y: 512 - font.capHeight / 2 + font.descender))
+
+  // Ї as shapes: the stem and the two square dots.
+  gray(0.1).setFill()
+  NSBezierPath(rect: NSRect(x: knob.midX - 23, y: 427, width: 46, height: 122)).fill()
+  for x in [knob.midX - 55, knob.midX + 15] {
+    NSBezierPath(rect: NSRect(x: x, y: 567, width: 40, height: 40)).fill()
+  }
 }
 
 func render(_ pixels: Int) -> Data {
@@ -44,11 +68,7 @@ func render(_ pixels: Int) -> Data {
   NSGraphicsContext.current = context
   let scale = CGFloat(pixels) / 1024
   context.cgContext.scaleBy(x: scale, y: scale)
-  let tile = NSBezierPath(
-    roundedRect: NSRect(x: 100, y: 100, width: 824, height: 824), xRadius: 185, yRadius: 185
-  )
-  background.draw(in: tile, angle: 90)
-  drawSymbol()
+  drawIcon(scale: scale)
   return bitmap.representation(using: .png, properties: [:])!
 }
 

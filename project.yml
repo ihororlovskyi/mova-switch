@@ -13,7 +13,7 @@ settings:
     "EXCLUDED_ARCHS[sdk=*]": x86_64
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.0.2"
-    CURRENT_PROJECT_VERSION: "1"
+    CURRENT_PROJECT_VERSION: "2"
     CODE_SIGN_STYLE: Manual
     CODE_SIGN_IDENTITY: "-"
     CODE_SIGNING_REQUIRED: "NO"
@@ -59,6 +59,19 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: "YES"
 
+  # Compiles the UI sources on their own: no host app, so no event tap and no status item.
+  MovaSwitchUITests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Sources/MovaSwitch/UI
+      - Tests/MovaSwitchUITests
+    dependencies:
+      - target: MovaSwitchCore
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: "YES"
+
 schemes:
   MovaSwitch:
     build:
@@ -67,3 +80,4 @@ schemes:
     test:
       targets:
         - MovaSwitchCoreTests
+        - MovaSwitchUITests

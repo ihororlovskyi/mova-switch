@@ -1,10 +1,12 @@
 #!/bin/sh
-# Builds an ad-hoc signed Release app into build/MovaSwitch.app.
+# Builds an ad-hoc signed Release app into build/MovaSwitch.app, or into the path given.
+# MOVASWITCH_PRERELEASE (rc1) marks a release candidate; MOVASWITCH_SOURCE_DIR records the
+# clone install.sh builds from, so the app can suggest the matching update command.
 set -e
 
 PROJECT_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 DERIVED="$PROJECT_ROOT/build/DerivedData"
-OUTPUT="$PROJECT_ROOT/build/MovaSwitch.app"
+OUTPUT="${1:-$PROJECT_ROOT/build/MovaSwitch.app}"
 
 xcodegen generate --spec "$PROJECT_ROOT/project.yml" --project "$PROJECT_ROOT" --quiet
 xcodebuild build \
@@ -16,6 +18,28 @@ xcodebuild build \
   -quiet
 
 rm -rf "$OUTPUT"
+mkdir -p "$(dirname -- "$OUTPUT")"
 cp -R "$DERIVED/Build/Products/Release/MovaSwitch.app" "$OUTPUT"
+
+# About shows the commit only when the build is exactly that commit.
+stamp() {
+  plutil -insert "$1" -string "$2" "$OUTPUT/Contents/Info.plist"
+}
+BUILD_DATE=$(date +%Y-%m-%d)
+if git -C "$PROJECT_ROOT" rev-parse --git-dir >/dev/null 2>&1 &&
+  [ -z "$(git -C "$PROJECT_ROOT" status --porcelain)" ]; then
+  stamp AppCommit "$(git -C "$PROJECT_ROOT" rev-parse --short=7 HEAD)"
+  # install.sh compares builds: the same commit must give the same bytes on any day.
+  if [ -n "${MOVASWITCH_SOURCE_DIR:-}" ]; then
+    BUILD_DATE=$(git -C "$PROJECT_ROOT" log -1 --format=%cd --date=short)
+  fi
+fi
+stamp AppBuildDate "$BUILD_DATE"
+if [ -n "${MOVASWITCH_PRERELEASE:-}" ]; then
+  stamp AppPrerelease "$MOVASWITCH_PRERELEASE"
+fi
+if [ -n "${MOVASWITCH_SOURCE_DIR:-}" ]; then
+  stamp AppSourceDirectory "$MOVASWITCH_SOURCE_DIR"
+fi
 codesign --force --deep --sign - "$OUTPUT"
 echo "$OUTPUT"

@@ -1,0 +1,98 @@
+import AppKit
+import SwiftUI
+
+/// What the Settings window shows and changes. The app delegate supplies the effects.
+final class SettingsModel: ObservableObject {
+  @Published var launchesAtLogin = false
+  /// Why Launch at Login is not in the state the user asked for.
+  @Published var loginNote: String?
+  @Published var isEnabled = true
+  @Published var recordsWords = false
+  @Published var hasHistory = false
+  @Published var canListen = false
+  @Published var canPost = false
+
+  var setLaunchesAtLogin: (Bool) -> Void = { _ in }
+  var setEnabled: (Bool) -> Void = { _ in }
+  var setRecordsWords: (Bool) -> Void = { _ in }
+  var clearHistory: () -> Void = {}
+  var openPrivacySettings: () -> Void = {}
+}
+
+struct SettingsView: View {
+  @ObservedObject var model: SettingsModel
+
+  var body: some View {
+    Form {
+      Section("General") {
+        row("Launch at Login", model.launchesAtLogin) { model.setLaunchesAtLogin($0) }
+        if let note = model.loginNote { caption(note) }
+        row("Enabled", model.isEnabled) { model.setEnabled($0) }
+      }
+      Section("Correction history") {
+        Text("Count always kept")
+        VStack(alignment: .leading, spacing: 4) {
+          // One row, as in the approved design: the button belongs to the checkbox above it.
+          Toggle("Record corrected words", isOn: binding(model.recordsWords) { model.setRecordsWords($0) })
+            .toggleStyle(.checkbox)
+          caption("Stored only on this Mac. May contain anything you type.")
+            .padding(.leading, 20)
+          HStack {
+            Spacer()
+            Button("Clear History…") { model.clearHistory() }
+              .disabled(!model.hasHistory)
+          }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      Section("Permissions") {
+        permission("Input Monitoring", model.canListen)
+        permission("Accessibility", model.canPost)
+        if !model.canListen || !model.canPost {
+          HStack {
+            Spacer()
+            Button("Open Privacy Settings…") { model.openPrivacySettings() }
+          }
+        }
+      }
+    }
+    .formStyle(.grouped)
+    .scrollDisabled(true)
+    .fixedSize(horizontal: false, vertical: true)
+    .frame(width: 440)
+  }
+
+  private func row(_ title: String, _ value: Bool, set: @escaping (Bool) -> Void) -> some View {
+    LabeledContent(title) {
+      Toggle(title, isOn: binding(value, set: set))
+        .toggleStyle(.checkbox)
+        .labelsHidden()
+    }
+  }
+
+  private func permission(_ title: String, _ allowed: Bool) -> some View {
+    LabeledContent(title) { Text(allowed ? "Allowed" : "Not allowed") }
+  }
+
+  private func caption(_ text: String) -> some View {
+    Text(text)
+      .font(.callout)
+      .foregroundStyle(.secondary)
+      .fixedSize(horizontal: false, vertical: true)
+  }
+
+  private func binding(_ value: Bool, set: @escaping (Bool) -> Void) -> Binding<Bool> {
+    Binding(get: { value }, set: set)
+  }
+}
+
+enum SettingsWindow {
+  static func make(model: SettingsModel) -> AppWindow {
+    let window = AppWindow.make(title: "MovaSwitch Settings")
+    let controller = NSHostingController(rootView: SettingsView(model: model))
+    controller.sizingOptions = .preferredContentSize
+    window.contentViewController = controller
+    window.setContentSize(controller.view.fittingSize)
+    return window
+  }
+}

@@ -6,13 +6,15 @@ import MovaSwitchCore
 /// retypes the word and switches the input source.
 final class Corrector {
   private let settings: Settings
+  private let history: CorrectionHistory
   private let lexicon = SpellCheckerLexicon()
   private var held = HeldWords()
   private(set) var correctionCount = 0
   var onCorrection: (() -> Void)?
 
-  init(settings: Settings) {
+  init(settings: Settings, history: CorrectionHistory) {
     self.settings = settings
+    self.history = history
   }
 
   /// Languages whose spell-checker dictionary is not on this Mac; fixes are off until it is.
@@ -48,6 +50,7 @@ final class Corrector {
     Typist.retype(deleteCount: deleteCount + 1, text: replacement + " ")
     InputSources.select(alternative)
     correctionCount += 1
+    if settings.recordsWords { history.record(replacement) }
     onCorrection?()
   }
 

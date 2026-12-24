@@ -7,6 +7,8 @@ PROJECT_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 APP="$PROJECT_ROOT/build/MovaSwitch.app"
 ZIP="$PROJECT_ROOT/build/MovaSwitch-v$VERSION.zip"
 
+# A published build is never a release candidate and never names a local folder.
+unset MOVASWITCH_PRERELEASE MOVASWITCH_SOURCE_DIR
 "$PROJECT_ROOT/scripts/build-app.sh"
 
 BUILT=$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")

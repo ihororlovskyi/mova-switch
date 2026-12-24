@@ -1,0 +1,144 @@
+import AppKit
+import MovaSwitchCore
+import Testing
+
+private let info: [String: Any] = [
+  "CFBundleShortVersionString": "0.0.2", "AppPrerelease": "rc1",
+  "AppCommit": "abc1234", "AppBuildDate": "2026-12-24",
+]
+
+private func answer(_ tag: String, status: Int = 200) -> (Data, URLResponse) {
+  (Data(#"{"tag_name":"\#(tag)","draft":false,"prerelease":false}"#.utf8),
+   HTTPURLResponse(url: UpdateCheck.endpoint, statusCode: status, httpVersion: nil, headerFields: nil)!)
+}
+
+/// The window is built but never shown, and nothing reaches the network or a terminal.
+@MainActor
+private func makeUpdater(
+  method: UpdateMethod = .homebrew,
+  opened: @escaping (URL) -> Void = { _ in },
+  fetch: @escaping @MainActor (URL) async throws -> (Data, URLResponse)
+) -> Updater {
+  Updater(
+    version: AppVersion(info: info), icon: NSImage(), method: method,
+    fetch: fetch, open: opened, prepare: { _ in false }
+  )
+}
+
+@MainActor
+struct UpdaterTests {
+  @Test func noRequestBeforeTheUserAsks() {
+    var requests = 0
+    let updater = makeUpdater { _ in
+      requests += 1
+      return answer("v0.0.3")
+    }
+    _ = updater.window
+    #expect(requests == 0)
+    #expect(updater.availableTag == nil)
+  }
+
+  @Test func newReleaseEnablesAllThreeButtons() async {
+    var opened: URL?
+    let updater = makeUpdater(opened: { opened = $0 }) { _ in answer("v0.0.3") }
+    updater.check()
+    #expect(updater.status.stringValue == "Checking")
+    #expect(!updater.checkButton.isEnabled)
+    await updater.task?.value
+    #expect(updater.availableTag == "v0.0.3")
+    #expect(updater.status.stringValue == "Available")
+    #expect(updater.releaseButton.isEnabled && updater.runButton.isEnabled && updater.checkButton.isEnabled)
+    #expect(updater.command.stringValue == "brew update && brew upgrade --cask mova-switch")
+    #expect(!updater.warning.isHidden)
+    for button in [updater.releaseButton, updater.checkButton, updater.runButton] {
+      #expect(button.keyEquivalent.isEmpty)
+    }
+    updater.releaseButton.performClick(nil)
+    #expect(opened?.absoluteString == "https://github.com/ihororlovskyi/mova-switch/releases/tag/v0.0.3")
+  }
+
+  @Test func unknownInstallSuggestsNoCommand() async {
+    let updater = makeUpdater(method: .unknown) { _ in answer("v0.0.3") }
+    updater.check()
+    await updater.task?.value
+    #expect(!updater.runButton.isEnabled)
+    #expect(updater.command.stringValue.isEmpty)
+    #expect(!updater.hint.isHidden)
+  }
+
+  @Test func failureStaysInTheWindowAndCanBeRepeated() async {
+    var fails = true
+    let updater = makeUpdater { _ in
+      if fails { throw URLError(.notConnectedToInternet) }
+      return answer("v0.0.1")
+    }
+    updater.check()
+    await updater.task?.value
+    #expect(updater.status.stringValue == "Update Failed")
+    #expect(updater.details.stringValue.hasPrefix("Couldn’t reach GitHub"))
+    #expect(updater.checkButton.isEnabled)
+    #expect(!updater.releaseButton.isEnabled && !updater.runButton.isEnabled)
+    fails = false
+    updater.check()
+    await updater.task?.value
+    #expect(updater.status.stringValue == "Up to date")
+  }
+}
+
+@MainActor
+struct MenuTests {
+  private func titles(_ menu: NSMenu) -> [String] {
+    menu.items.filter { $0.view == nil }.map { $0.isSeparatorItem ? "-" : $0.title }
+  }
+
+  @Test func orderFollowsTheAppStandard() {
+    let menu = StatusMenu(actions: MenuActions())
+    menu.update(MenuState(version: "0.0.2", correctionCount: 127, canListen: true, canPost: true, isTapRunning: true))
+    #expect(titles(menu.menu) == [
+      "About MovaSwitch", "-", "Enabled", "Corrections this session: 127", "-",
+      "Input Monitoring: allowed", "Accessibility: allowed", "-",
+      "Settings…", "Check for Updates…", "-", "Quit MovaSwitch",
+    ])
+  }
+
+  @Test func missingPermissionsAreNamed() {
+    let menu = StatusMenu(actions: MenuActions())
+    menu.update(MenuState(missingDictionaries: ["Ukrainian"]))
+    let all = titles(menu.menu)
+    #expect(all.contains("Input Monitoring: not allowed"))
+    #expect(all.contains("Open Privacy Settings..."))
+    #expect(all.contains("No Ukrainian spelling dictionary: fixes are off"))
+  }
+}
+
+@MainActor
+struct AboutTests {
+  private func texts(_ view: NSView) -> [String] {
+    if let button = view as? NSButton { return [button.title] }
+    if let field = view as? NSTextField { return [field.stringValue] }
+    return view.subviews.flatMap(texts)
+  }
+
+  @Test func updateLineAppearsOnlyForAKnownUpdate() {
+    let about = AboutWindow(version: AppVersion(info: info), icon: NSImage(), showUpdates: {}, open: { _ in })
+    let lines = texts(about.window.contentView!)
+    #expect(lines.contains("Version 0.0.2-rc1 (abc1234)"))
+    #expect(lines.contains("Released 24 Dec 2026"))
+    #expect(!lines.contains { $0.hasPrefix("Update available") })
+    about.update(availableTag: "v0.0.3")
+    #expect(texts(about.window.contentView!).contains("Update available v0.0.3"))
+    #expect(about.releaseNotes.absoluteString == "https://github.com/ihororlovskyi/mova-switch/releases")
+  }
+}
+
+@MainActor
+struct StatusIconTests {
+  @Test func widthGrowsWithTheBadge() {
+    let widths = [0, 42, 100].map { StatusIcon.image(count: $0).size.width }
+    #expect(widths == widths.sorted() && Set(widths).count == 3)
+    let image = StatusIcon.image(count: 100)
+    #expect(image.isTemplate)
+    #expect(image.size.height == 22)
+    #expect(image.accessibilityDescription == "MovaSwitch, 100 corrections")
+  }
+}

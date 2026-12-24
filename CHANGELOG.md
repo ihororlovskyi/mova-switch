@@ -2,6 +2,21 @@
 
 ## 0.0.2 - Unreleased
 
+### Added
+
+1. About, Settings and Check for Updates windows. About shows the version, commit and
+   release date; Settings has Launch at Login, Enabled and both permissions.
+2. A manual update check against GitHub releases. It can place the update command at an
+   iTerm prompt, or offers to copy it; it never runs the command.
+3. Correction history: **Record corrected words** is off by default, stays on this Mac
+   and is removed with **Clear History…**.
+4. The first launch of a new build opens the missing permission pages.
+
+### Changed
+
+1. New app icon and menu bar icon: an A / Ї switch with the number of fixes since launch.
+2. The menu starts with About MovaSwitch and its version.
+
 ### Fixed
 
 1. A release now updates the Homebrew cask, so `brew upgrade` finds the new version.
