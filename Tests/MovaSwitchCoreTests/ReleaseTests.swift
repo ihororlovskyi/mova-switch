@@ -207,6 +207,20 @@ struct SettingsAndHistoryTests {
     #expect(!history.isEmpty)
   }
 
+  @Test func unreadableHistoryIsNotWrittenOver() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let files = FileManager.default
+    defer { try? files.removeItem(at: folder) }
+    let history = CorrectionHistory(file: folder.appendingPathComponent("corrections.jsonl"))
+    history.record("перше")
+    #expect(history.entries().count == 1)
+    try files.setAttributes([.posixPermissions: 0o000], ofItemAtPath: history.file.path)
+    history.record("друге")
+    #expect(history.entries().isEmpty)
+    try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: history.file.path)
+    #expect(history.entries().map(\.text) == ["перше"])
+  }
+
   @Test(arguments: [(0, "0"), (7, "7"), (42, "42"), (99, "99"), (100, "99+"), (127, "99+")])
   func badge(count: Int, text: String) {
     #expect(BadgeText.text(for: count) == text)

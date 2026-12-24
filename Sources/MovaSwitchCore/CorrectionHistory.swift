@@ -41,14 +41,21 @@ public final class CorrectionHistory: @unchecked Sendable {
   }
 
   public func entries() -> [Entry] {
-    queue.sync { read() }
+    queue.sync {
+      let decoder = JSONDecoder()
+      decoder.dateDecodingStrategy = .iso8601
+      return (lines() ?? []).compactMap { try? decoder.decode(Entry.self, from: $0) }
+    }
   }
 
   public func record(_ text: String, date: Date = Date()) {
     queue.async { [self] in
-      var entries = read()
-      entries.append(Entry(date: date, text: text))
-      write(entries.suffix(Self.limit))
+      let encoder = JSONEncoder()
+      encoder.dateEncodingStrategy = .iso8601
+      // A history that cannot be read is left as it is, never written over.
+      guard var lines = lines(), let line = try? encoder.encode(Entry(date: date, text: text)) else { return }
+      lines.append(line)
+      write(lines.suffix(Self.limit))
     }
   }
 
@@ -68,18 +75,17 @@ public final class CorrectionHistory: @unchecked Sendable {
     }
   }
 
-  private func read() -> [Entry] {
-    guard let text = try? String(contentsOf: file, encoding: .utf8) else { return [] }
-    let decoder = JSONDecoder()
-    decoder.dateDecodingStrategy = .iso8601
-    return text.split(separator: "\n").compactMap { try? decoder.decode(Entry.self, from: Data($0.utf8)) }
+  /// The stored lines, none when there is no file yet; nil when the file cannot be read.
+  private func lines() -> [Data]? {
+    do {
+      return try Data(contentsOf: file).split(separator: 0x0A).map { Data($0) }
+    } catch {
+      return (error as? CocoaError)?.code == .fileReadNoSuchFile ? [] : nil
+    }
   }
 
-  private func write(_ entries: ArraySlice<Entry>) {
-    let encoder = JSONEncoder()
-    encoder.dateEncodingStrategy = .iso8601
-    let data = entries.reduce(into: Data()) { data, entry in
-      guard let line = try? encoder.encode(entry) else { return }
+  private func write(_ lines: ArraySlice<Data>) {
+    let data = lines.reduce(into: Data()) { data, line in
       data.append(line)
       data.append(0x0A)
     }
