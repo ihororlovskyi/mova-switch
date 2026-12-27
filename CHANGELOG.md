@@ -1,6 +1,8 @@
 # Changelog
 
-## 0.0.3 - Unreleased
+## 0.0.3 - 2026-12-27
+
+Includes the changes of 0.0.2, which was not released on its own.
 
 ### Added
 
@@ -19,7 +21,7 @@
    first row of Settings.
 4. While it is off, MovaSwitch does not listen to the keyboard.
 
-## 0.0.2 - Unreleased
+## 0.0.2 - Not released
 
 ### Added
 
