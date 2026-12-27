@@ -116,6 +116,20 @@ struct UndoTests {
     #expect(history.entries() == [.init(date: date, text: "слово")])
   }
 
+  @Test func undoKeepsALineAddedByHand() throws {
+    let folder = temporaryFolder()
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let history = CorrectionHistory(file: folder.appendingPathComponent("corrections.jsonl"))
+    let number = history.record("перше")
+    #expect(history.entries().count == 1)
+    let handle = try FileHandle(forWritingTo: history.file)
+    try handle.seekToEnd()
+    try handle.write(contentsOf: Data((#"{"date":"2026-12-27T10:00:00Z","text":"друге"}"# + "\n").utf8))
+    try handle.close()
+    history.removeLast(number)
+    #expect(history.entries().map(\.text) == ["перше", "друге"])
+  }
+
   @Test func aFailedSaveIsKnownAndRemovesNothing() throws {
     let folder = temporaryFolder()
     let files = FileManager.default

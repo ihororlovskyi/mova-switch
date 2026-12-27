@@ -17,8 +17,8 @@ public final class CorrectionHistory: @unchecked Sendable {
   private let queue = DispatchQueue(label: "mova-switch.history")
   /// Counts the calls of `record`, all on the main thread.
   private var lastNumber = 0
-  /// The last line of the file, when it was written since launch. Only used on the queue.
-  private var newestNumber: Int?
+  /// The last line written since launch. Only used on the queue.
+  private var newest: (number: Int, line: Data)?
 
   public init(file: URL) {
     storage = PrivateFile(url: file)
@@ -52,17 +52,17 @@ public final class CorrectionHistory: @unchecked Sendable {
       // A history that cannot be read is left as it is, never written over.
       guard var lines = lines(), let line = try? encoder.encode(Entry(date: date, text: text)) else { return }
       lines.append(line)
-      if write(lines.suffix(Self.limit)) { newestNumber = number }
+      if write(lines.suffix(Self.limit)) { newest = (number, line) }
     }
     return number
   }
 
-  /// Drops the newest entry when it is this one and was written: its fix was undone.
+  /// Drops the last entry of the file when it is this one: its fix was undone.
   public func removeLast(_ number: Int) {
     queue.async { [self] in
-      guard number == newestNumber, var lines = lines(), !lines.isEmpty else { return }
+      guard let newest, newest.number == number, var lines = lines(), lines.last == newest.line else { return }
       lines.removeLast()
-      if lines.isEmpty ? storage.remove() : write(lines[...]) { newestNumber = nil }
+      if lines.isEmpty ? storage.remove() : write(lines[...]) { self.newest = nil }
     }
   }
 
@@ -70,7 +70,7 @@ public final class CorrectionHistory: @unchecked Sendable {
   @discardableResult
   public func clear() -> Bool {
     queue.sync {
-      newestNumber = nil
+      newest = nil
       return storage.remove()
     }
   }
