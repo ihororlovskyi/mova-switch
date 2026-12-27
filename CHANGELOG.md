@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.0.3 - 2026-12-27
+## 0.0.3 - 2026-12-28
 
 Includes the changes of 0.0.2, which was not released on its own.
 
