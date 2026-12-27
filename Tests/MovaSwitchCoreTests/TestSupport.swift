@@ -38,7 +38,7 @@ func typePhrase(_ typed: String, lexicon: Lexicon) -> String {
     text += (layout.render(keys) ?? "") + " "
     let decision = held.resolve(
       Detector.decide(strokes: keys, current: layout, alternative: other, lexicon: lexicon),
-      strokeCount: keys.count,
+      typed: layout.render(keys) ?? "",
       currentLayoutID: layout.id
     )
     if case let .replace(replacement, deleteCount, _) = decision {

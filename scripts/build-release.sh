@@ -7,7 +7,9 @@ PROJECT_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 APP="$PROJECT_ROOT/build/MovaSwitch.app"
 ZIP="$PROJECT_ROOT/build/MovaSwitch-v$VERSION.zip"
 
-"$PROJECT_ROOT/scripts/build-app.sh"
+# A published build is never a release candidate, never names a local folder and is signed ad-hoc.
+unset MOVASWITCH_PRERELEASE MOVASWITCH_SOURCE_DIR MOVASWITCH_SIGN_IDENTITY
+MOVASWITCH_PUBLISHED=yes "$PROJECT_ROOT/scripts/build-app.sh"
 
 BUILT=$(plutil -extract CFBundleShortVersionString raw "$APP/Contents/Info.plist")
 if [ "$BUILT" != "$VERSION" ]; then

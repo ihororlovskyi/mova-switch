@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.0.3 - 2026-12-28
+
+Includes the changes of 0.0.2, which was not released on its own.
+
+### Added
+
+1. Cmd-Z right after a fix brings back the typed text and the layout, and the word is not
+   fixed again. It works until the next key press or click, for 10 seconds at most.
+2. Settings lists these exceptions and removes them. They are saved on this Mac only.
+3. **Show in Dock** in Settings, off by default: the Dock icon shows the current layout and the
+   number of fixes.
+
+### Changed
+
+1. New app icon: blue glass with the A and Ї keys.
+2. The menu bar icon shows the current layout: the A or the Ї key is filled. It keeps its
+   width, whatever the number of fixes.
+3. The menu bar icon is gray and shows no count while MovaSwitch is off, and Enabled is the
+   first row of Settings.
+4. While it is off, MovaSwitch does not listen to the keyboard.
+
+## 0.0.2 - Not released
+
+### Added
+
+1. About, Settings and Check for Updates windows. About shows the version, commit and
+   release date; Settings has Launch at Login, Enabled and both permissions.
+2. A manual update check against GitHub releases. It can place the update command at an
+   iTerm prompt, or offers to copy it; it never runs the command.
+3. Correction history: **Record corrected words** is off by default, stays on this Mac
+   and is removed with **Clear History…**.
+4. The first launch of a new build opens the page of the first missing permission.
+
+### Changed
+
+1. New app icon and menu bar icon: an A / Ї switch with the number of fixes since launch.
+2. The menu starts with About MovaSwitch and its version.
+
+### Fixed
+
+1. A release now updates the Homebrew cask, so `brew upgrade` finds the new version.
+   Without access to the tap the release stops before anything is published.
+
 ## 0.0.1 - 2026-12-23
 
 First prototype.

@@ -2,26 +2,30 @@
 /// typed in the wrong layout, the held ones are fixed together with it.
 public struct HeldWords {
   private var text = ""
-  private var deleteCount = 0
+  private var typed = ""
   private var layoutID: String?
 
   public init() {}
 
+  /// The held words as typed, each with its Space.
+  public func typed(in currentLayoutID: String) -> String {
+    layoutID == currentLayoutID ? typed : ""
+  }
+
   /// Takes the decision on a finished word and returns it widened by the held words.
-  public mutating func resolve(_ decision: Decision, strokeCount: Int, currentLayoutID: String) -> Decision {
+  public mutating func resolve(_ decision: Decision, typed word: String, currentLayoutID: String) -> Decision {
     if layoutID != currentLayoutID { reset() }
     switch decision {
     case let .hold(replacement):
-      // One more character for the Space after the word.
       text += replacement + " "
-      deleteCount += strokeCount + 1
+      typed += word + " "
       layoutID = currentLayoutID
       return decision
     case let .replace(replacement, count, targetLayoutID):
       defer { reset() }
       return .replace(
         replacement: text + replacement,
-        deleteCount: deleteCount + count,
+        deleteCount: typed.count + count,
         targetLayoutID: targetLayoutID
       )
     case .keep:

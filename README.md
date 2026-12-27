@@ -5,7 +5,7 @@ English <-> Ukrainian. Type `ghbdsn` with the English layout on and press Space:
 MovaSwitch replaces it with `привіт` and switches the input source to Ukrainian.
 Type `руддщ` in Ukrainian and you get `hello`.
 
-Status: prototype 0.0.1. Apple Silicon, macOS 14 or later.
+Status: prototype 0.0.3. Apple Silicon, macOS 14 or later.
 
 ## How it works
 
@@ -36,16 +36,61 @@ Status: prototype 0.0.1. Apple Silicon, macOS 14 or later.
    on the Mac; the menu names the missing one. macOS downloads the dictionary after
    the language is added in System Settings > Keyboard > Text Input > Edit > Spelling.
 
+## Undo a fix
+
+Press Cmd-Z right after a fix: the text comes back as you typed it, with the layout, and the
+word that caused the fix becomes an exception, so it is not fixed again. When several words
+were fixed together, all of them come back and only the last one becomes an exception. Case
+and the punctuation around the word do not matter.
+
+This works until the next key press, click, app or layout change, for 10 seconds at most.
+Only then does MovaSwitch take Cmd-Z; at any other time the shortcut goes to the app in front.
+**Settings… > Exceptions** lists the words and removes them. When an exception could not be
+saved, or the undone fix could not be removed from the correction history, Settings says so
+until MovaSwitch quits.
+
+## Menu bar and windows
+
+The menu bar icon shows the A and Ї keys, and the key of the current layout is filled, also
+after you switch the layout yourself. With a layout of another language neither is. The number
+of fixes since launch is in the corner (`99+` from 100); while it is zero, an arrow takes its
+place. While the app is off, the icon is gray, without the count, and MovaSwitch does not
+listen to the keyboard. The menu shows the exact number, the
+Enabled toggle and the state of both permissions, and opens:
+
+1. **Settings…** - Enabled, Launch at Login, Show in Dock, the correction history, the
+   exceptions and the permissions.
+2. **Check for Updates…** - compares this copy with the latest GitHub release.
+3. **About MovaSwitch** - version, commit, release date and links.
+
+**Show in Dock** is off by default. The Dock icon shows the same layout and number of fixes
+as the menu bar icon, and a click on it opens Settings.
+
 ## Privacy
 
 MovaSwitch sees every key press, so it is built to forget them: the current word
 lives only in memory until the next Space (a short ambiguous word until the word
-after it is judged), nothing is written to disk or logs,
-and the app makes no network requests.
+after it is judged, a fixed one for up to 10 seconds so it can be undone), and typed text is
+not logged.
+
+A word whose fix you undid is saved in lower case, without the punctuation around it
+or a time, in `exceptions.txt` in the folder below (readable by your user only) until you
+remove it in Settings. This is the only typed text saved by default.
+
+**Record corrected words** in Settings is off by default. When you switch it on, the
+corrected text of each fix and its time are saved on this Mac only, in
+`~/Library/Application Support/com.ihororlovskyi.mova-switch/corrections.jsonl`
+(readable by your user, the last 1000 fixes). It may contain anything you type.
+**Clear History…** deletes the file.
+
+A write that was cut off can leave a second copy of either file beside it, with `.new` at the
+end of its name. **Clear History…** and **Clear Exceptions…** delete that copy too.
+
+The only network request is the update check: it asks GitHub for the latest release
+when you choose **Check for Updates…** or click **Check for Updates** in its window.
+Nothing about your typing is sent.
 
 ## Install
-
-### Homebrew (recommended)
 
 ```sh
 brew tap ihororlovskyi/tap
@@ -58,14 +103,29 @@ System Settings > Privacy & Security and choose **Open Anyway**. Then allow the 
 described in [Permissions](#permissions). If you installed MovaSwitch from a clone, run
 `./install.sh uninstall` first.
 
-Update and remove it with Homebrew too:
+<details>
+<summary>Update</summary>
 
 ```sh
-brew upgrade --cask mova-switch
-brew uninstall --cask mova-switch
+brew update && brew upgrade --cask mova-switch
 ```
 
 After an update allow the app again: see [Permissions](#permissions).
+
+</details>
+
+<details>
+<summary>Uninstall</summary>
+
+```sh
+brew uninstall --cask mova-switch
+```
+
+The settings stay in `~/Library/Preferences/com.ihororlovskyi.mova-switch.plist` and the
+recorded words and exceptions, if any, in the folder named in [Privacy](#privacy): delete them
+by hand, or use **Clear History…** and **Clear Exceptions…** before you uninstall.
+
+</details>
 
 ### From a clone
 
@@ -78,7 +138,8 @@ cd mova-switch
 It needs Xcode 16 and XcodeGen (`brew install xcodegen`). Then allow the app as described
 in [Permissions](#permissions).
 
-### Update a clone
+<details>
+<summary>Update a clone</summary>
 
 ```sh
 ./install.sh update
@@ -86,22 +147,33 @@ in [Permissions](#permissions).
 
 It pulls the current branch and reinstalls the app only when the build has changed.
 
-### Uninstall a clone
+</details>
+
+<details>
+<summary>Uninstall a clone</summary>
 
 ```sh
 ./install.sh uninstall
 ```
 
-This also removes the settings and the permissions.
+This also removes the settings, the recorded words, the exceptions and the permissions.
+
+</details>
 
 ## Build
 
 Requires Xcode 16 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```sh
-scripts/test.sh       # detector unit tests
-scripts/build-app.sh  # ad-hoc signed build/MovaSwitch.app
+scripts/test.sh        # unit tests of the detector, updates, history, exceptions and views
+scripts/build-app.sh   # ad-hoc signed build/MovaSwitch.app
+scripts/build-rc.sh 1  # release candidate of a clean commit in build/rc/
 ```
+
+Candidates are signed with the maintainer's own certificate, so that macOS keeps the
+permissions from one candidate to the next. To build one yourself, set
+`MOVASWITCH_SIGN_IDENTITY` to your code signing certificate, or to `-` for an ad-hoc
+signature. The same variable works for `build-app.sh` and `install.sh`.
 
 ## Permissions
 
@@ -110,13 +182,14 @@ MovaSwitch needs two permissions in System Settings > Privacy & Security:
 1. **Input Monitoring** - to see key presses.
 2. **Accessibility** - to type the corrected word.
 
-Open the app (Finder or `open build/MovaSwitch.app`), click the keyboard icon in
-the menu bar, choose **Open Privacy Settings...**, switch MovaSwitch on in both
-lists, then quit and reopen it. The menu shows the state of each permission.
+The first launch of a new build opens the page of the first missing permission. For the
+next one, click the A / Ї icon in the menu bar and choose **Open Privacy Settings...**. Switch
+MovaSwitch on in both lists, then quit and reopen it. The menu and Settings show the
+state of each permission.
 
-The build is ad-hoc signed, so macOS ties the permission to this exact build.
-`install.sh` resets the permissions when it installs a changed build, so allow the app
-again after an update. After a Homebrew update, or for a build you opened by hand, remove MovaSwitch from both
+Releases are ad-hoc signed, so macOS ties the permission to this exact build.
+`install.sh` resets the permissions when it installs a build with another signature, so
+allow the app again after an update. After a Homebrew update, or for a build you opened by hand, remove MovaSwitch from both
 lists with the minus button and add it again, or reset it:
 
 ```sh
@@ -129,15 +202,15 @@ tccutil reset Accessibility com.ihororlovskyi.mova-switch
 
 1. Only the first enabled English and the first enabled Ukrainian layout are
    used as a pair.
-2. Correction happens on Space only. There is no undo shortcut yet: use the
-   app's own Undo or retype.
+2. Correction happens on Space only. Once you type on, Cmd-Z no longer undoes the fix:
+   use the app's own Undo or retype.
 3. A word that is valid in both languages stays as typed unless it is on the
    built-in list of short words. A single letter with no wrong-layout word right
    after it stays too.
 4. Keys typed while the correction is being posted may land in between.
 5. After a click in the middle of a word, the part typed after the click is judged
-   as a word of its own. A focus change inside one app without a click or a key
-   press is not noticed.
+   as a word of its own, and so is the part typed after MovaSwitch was switched on.
+   A focus change inside one app without a click or a key press is not noticed.
 6. An English word with `:` typed in Ukrainian (`руддщЖ`) looks like mixed case and
    stays.
 7. MovaSwitch deletes as many characters as you typed. If macOS autocorrection or a
