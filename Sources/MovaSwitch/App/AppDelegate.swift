@@ -53,6 +53,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
       if self?.settingsWindow?.isVisible == true { self?.refreshSettings() }
     }
     corrector.onUndoKeyChange = { [weak self] in self?.monitor.setUndoKeyCode($0) }
+    // Delivered at once: this app is never the active one, and other delivery waits for that.
+    DistributedNotificationCenter.default().addObserver(
+      self, selector: #selector(refreshIcon), name: InputSources.didChange, object: nil,
+      suspensionBehavior: .deliverImmediately
+    )
     connectSettings()
     startMonitorIfPossible()
     // Permission may be granted while the app runs; retry until the tap exists.
@@ -78,9 +83,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     if settingsWindow?.isVisible == true { refreshSettings() }
   }
 
+  @objc private func refreshIcon() {
+    statusItem?.button?.image = StatusIcon.image(
+      count: corrector.correctionCount, active: InputSources.current()?.keyMap.language
+    )
+  }
+
   private func refresh() {
     let count = corrector.correctionCount
-    statusItem?.button?.image = StatusIcon.image(count: count)
+    refreshIcon()
     statusMenu.update(MenuState(
       version: version.full,
       isEnabled: settings.isEnabled,

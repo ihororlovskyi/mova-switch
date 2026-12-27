@@ -12,6 +12,9 @@ enum InputSources {
     let keyMap: LayoutKeyMap
   }
 
+  /// Posted by macOS to every app when the layout changes, whoever changed it.
+  static let didChange = Notification.Name(kTISNotifySelectedKeyboardInputSourceChanged as String)
+
   /// Nil for input methods (Pinyin and the like): they have no key table of their own.
   static func current() -> Layout? {
     guard let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue() else { return nil }

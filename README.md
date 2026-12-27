@@ -49,9 +49,11 @@ Only then does MovaSwitch take Cmd-Z; at any other time the shortcut goes to the
 
 ## Menu bar and windows
 
-The menu bar icon is an A / Ї switch with the number of fixes since launch in its corner
-(`99+` from 100). The menu shows the exact number, the Enabled toggle and the state of
-both permissions, and opens:
+The menu bar icon shows the A and Ї keys, and the key of the current layout is filled, also
+after you switch the layout yourself. With a layout of another language neither is. The number
+of fixes since launch is in the corner (`99+` from 100); while it is zero, an arrow takes its
+place. The menu shows the exact number, the Enabled toggle and the state of both permissions,
+and opens:
 
 1. **Settings…** - Launch at Login, Enabled, the correction history, the
    exceptions and the permissions.

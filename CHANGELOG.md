@@ -8,6 +8,12 @@
    fixed again. It works until the next key press or click, for 10 seconds at most.
 2. Settings lists these exceptions and removes them. They are saved on this Mac only.
 
+### Changed
+
+1. New app icon: blue glass with the A and Ї keys.
+2. The menu bar icon shows the current layout: the A or the Ї key is filled. It keeps its
+   width, whatever the number of fixes.
+
 ## 0.0.2 - Unreleased
 
 ### Added

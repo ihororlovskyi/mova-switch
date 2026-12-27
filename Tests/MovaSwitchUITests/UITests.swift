@@ -317,12 +317,71 @@ struct AboutTests {
 
 @MainActor
 struct StatusIconTests {
-  @Test func widthGrowsWithTheBadge() {
-    let widths = [0, 42, 100].map { StatusIcon.image(count: $0).size.width }
-    #expect(widths == widths.sorted() && Set(widths).count == 3)
-    let image = StatusIcon.image(count: 100)
-    #expect(image.isTemplate)
-    #expect(image.size.height == 22)
-    #expect(image.accessibilityDescription == "MovaSwitch, 100 corrections")
+  private static let scale = 10
+
+  /// The colors of the image where it is drawn in the given theme.
+  private func colors(_ image: NSImage, _ theme: NSAppearance.Name, at points: [(Double, Double)]) -> [String] {
+    let side = Int(StatusIcon.side) * Self.scale
+    let bitmap = NSBitmapImageRep(
+      bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
+      hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0
+    )!.retagging(with: .sRGB)!
+    bitmap.size = image.size
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+    NSAppearance(named: theme)!.performAsCurrentDrawingAppearance {
+      image.draw(in: NSRect(origin: .zero, size: image.size))
+    }
+    NSGraphicsContext.restoreGraphicsState()
+    return points.map { x, y in
+      var pixel = [Int](repeating: 0, count: 4)
+      bitmap.getPixel(&pixel, atX: Int(x * Double(Self.scale)), y: Int(y * Double(Self.scale)))
+      return pixel[3] == 0 ? "clear" : pixel[..<3].map { String(format: "%02x", $0) }.joined()
+    }
+  }
+
+  @Test func theActiveKeyIsFilledInBothThemes() {
+    // Inside the A key and inside the Ї key, beside the letters.
+    let keys = [(5.8, 1.8), (13.0, 16.2)]
+    let ukrainian = StatusIcon.image(count: 0, active: .ukrainian)
+    #expect(colors(ukrainian, .aqua, at: keys) == ["clear", "000000"])
+    #expect(colors(ukrainian, .darkAqua, at: keys) == ["clear", "ffffff"])
+    #expect(colors(StatusIcon.image(count: 0, active: .english), .aqua, at: keys) == ["000000", "clear"])
+    #expect(colors(StatusIcon.image(count: 0, active: nil), .aqua, at: keys) == ["clear", "clear"])
+  }
+
+  @Test func theArrowStaysGrayWhenTheThemeChanges() {
+    let icon = StatusIcon.image(count: 5, active: .english)
+    let arrow = [(2.3, 15.5)]
+    #expect(colors(icon, .aqua, at: arrow) == ["919191"])
+    #expect(colors(icon, .darkAqua, at: arrow) == ["6c6c6c"])
+    #expect(colors(icon, .vibrantDark, at: arrow) == ["6c6c6c"])
+    #expect(colors(icon, .aqua, at: arrow) == ["919191"])
+  }
+
+  /// The second arrow gives way to the count; one digit takes the right part of its place.
+  @Test func theCountReplacesTheSecondArrow() {
+    let arrow = [(15.5, 2.3)]
+    #expect(colors(StatusIcon.image(count: 0, active: nil), .aqua, at: arrow) == ["919191"])
+    #expect(colors(StatusIcon.image(count: 1, active: nil), .aqua, at: arrow) == ["clear"])
+    // The margins of the plate: the left one for two digits, the bottom one for any number.
+    let plate = [(13.0, 5.5), (17.6, 7.0)]
+    let expected = [
+      0: ["clear", "clear"], 1: ["clear", "000000"], 9: ["clear", "000000"],
+      10: ["000000", "000000"], 99: ["000000", "000000"], 100: ["000000", "000000"],
+    ]
+    for (count, wanted) in expected {
+      #expect(colors(StatusIcon.image(count: count, active: nil), .aqua, at: plate) == wanted, "count \(count)")
+    }
+  }
+
+  @Test func theSizeNeverChanges() {
+    for count in [0, 1, 9, 10, 99, 100, 12345] {
+      #expect(StatusIcon.image(count: count, active: nil).size == NSSize(width: 22, height: 22))
+    }
+    let image = StatusIcon.image(count: 100, active: .ukrainian)
+    #expect(!image.isTemplate)
+    #expect(image.accessibilityDescription == "MovaSwitch, Ukrainian layout, 100 corrections")
+    #expect(StatusIcon.image(count: 1, active: nil).accessibilityDescription == "MovaSwitch, 1 correction")
   }
 }

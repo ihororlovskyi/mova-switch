@@ -46,27 +46,28 @@ struct SnapshotTests {
     try write(image, name)
   }
 
+  /// One row for each layout: Ukrainian, English, another one.
   @Test func statusIcons() throws {
+    let counts = [0, 1, 7, 9, 10, 42, 99, 100]
+    let layouts: [Language?] = [.ukrainian, .english, nil]
+    let step = StatusIcon.side + 8
     for scale in [1.0, 2.0, 8.0] {
-      for (mode, _) in appearances {
-        let dark = mode == "dark"
-        let images = [0, 7, 42, 99, 100].map { StatusIcon.image(count: $0) }
-        let size = NSSize(width: images.reduce(8) { $0 + $1.size.width + 8 }, height: 24)
+      for (mode, appearance) in appearances {
+        let size = NSSize(width: CGFloat(counts.count) * step + 8, height: CGFloat(layouts.count) * step + 8)
         let sheet = bitmap(size, scale: scale)
         NSGraphicsContext.saveGraphicsState()
         NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: sheet)
-        (dark ? NSColor(white: 0.15, alpha: 1) : .white).setFill()
+        NSColor(white: mode == "dark" ? 0.15 : 0.96, alpha: 1).setFill()
         NSRect(origin: .zero, size: size).fill()
-        var x: CGFloat = 8
-        for image in images {
-          let tinted = NSImage(size: image.size, flipped: false) { rect in
-            image.draw(in: rect)
-            (dark ? NSColor.white : .black).setFill()
-            rect.fill(using: .sourceAtop)
-            return true
+        NSAppearance(named: appearance)!.performAsCurrentDrawingAppearance {
+          for (row, layout) in layouts.enumerated() {
+            for (column, count) in counts.enumerated() {
+              StatusIcon.image(count: count, active: layout).draw(in: NSRect(
+                x: 8 + CGFloat(column) * step, y: size.height - CGFloat(row + 1) * step,
+                width: StatusIcon.side, height: StatusIcon.side
+              ))
+            }
           }
-          tinted.draw(in: NSRect(x: x, y: 1, width: image.size.width, height: image.size.height))
-          x += image.size.width + 8
         }
         NSGraphicsContext.restoreGraphicsState()
         try write(sheet, "menubar-\(mode)-\(Int(scale))x")
