@@ -1,28 +1,27 @@
-#!/usr/bin/env -S swift -O
-// Draws the app icon, blue glass with the A and Ї keys, a count and a switch arrow:
-// scripts/generate-icon.swift [preview.png]
-// The keys come from icon-relief.svg, the glass is a gradient mesh, and the light on the
-// keys is computed, so nothing here depends on a bitmap.
+// Draws the empty glass tile and the app icon: run scripts/generate-icon.sh [preview.png].
+// The glass is a gradient mesh; the keys, the count and the arrow on it come from GlassIcon,
+// which the app also uses for the live Dock icon.
 import AppKit
+import MovaSwitchCore
 
 typealias Color = SIMD3<Float>
 
-let scripts = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-let output = scripts.deletingLastPathComponent()
-  .appendingPathComponent("Sources/MovaSwitch/Resources/AppIcon.icns")
+let resources = URL(fileURLWithPath: #filePath)
+  .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+  .appendingPathComponent("Sources/MovaSwitch/Resources")
 
 // MARK: - Canvas
 
 /// Rendered once at twice the largest size; every smaller size is an average of its pixels.
 let side = 2048
-/// The drawing uses the units of icon-relief.svg: a 324 pt square with a 290 pt tile in the middle.
+/// The drawing uses the units of the approved sketch: a 324 pt square with a 290 pt tile in the middle.
 /// On the icon that tile is 824 of 1024.
 let tileSide: Float = 290
 let pixelsPerUnit = Float(side) * 824 / 1024 / tileSide
 let tileRadius = tileSide * 185 / 824
 let sheetSide: Float = 324
 
-/// The position of a pixel in the units of icon-relief.svg.
+/// The position of a pixel in the units of the sketch.
 func unit(_ pixel: Int) -> Float {
   (Float(pixel) + 0.5 - Float(side) / 2) / pixelsPerUnit + sheetSide / 2
 }
@@ -33,8 +32,6 @@ func eachRow(_ body: (Int) -> Void) {
 
 func mix(_ from: Color, _ to: Color, _ amount: Float) -> Color { from + (to - from) * amount }
 func clamp(_ value: Float) -> Float { min(1, max(0, value)) }
-func positive(_ value: Float) -> Float { max(0, value) }
-func bell(_ value: Float) -> Float { exp(-value * value) }
 
 func color(_ hex: Substring) -> Color {
   let value = Int(hex, radix: 16)!
@@ -161,13 +158,13 @@ func glass(_ x: Float, _ y: Float) -> Color {
   return result.clamped(lowerBound: .zero, upperBound: Color(repeating: 255))
 }
 
-// MARK: - Relief
+// MARK: - Shadow
 
 /// A value for every pixel of the canvas, top row first.
 struct Field {
   var values: [Float]
 
-  /// The nearest value to a point given in units, 0 outside the canvas.
+  /// 0 outside the canvas.
   func at(_ column: Int, _ row: Int) -> Float {
     guard column >= 0, row >= 0, column < side, row < side else { return 0 }
     return values[row * side + column]
@@ -212,188 +209,69 @@ struct Field {
   }
 }
 
-/// White on black: the outline of the A key, the letters, the arrow and the two filled plates.
-let drawing: Field = {
-  var bytes = [UInt8](repeating: 0, count: side * side)
-  let context = CGContext(data: &bytes, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side,
-                          space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue)!
-  NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
-  let size = CGFloat(sheetSide * pixelsPerUnit), origin = (CGFloat(side) - size) / 2
-  NSImage(contentsOf: scripts.appendingPathComponent("icon-relief.svg"))!
-    .draw(in: NSRect(x: origin, y: origin, width: size, height: size))
-  context.flush()
-  return Field(values: bytes.map { Float($0) / 255 })
-}()
-
-/// A plate with round corners: its center, the half size of the box between the corner centers.
-struct Plate {
-  let x, y, halfWidth, halfHeight, radius: Float
-
-  /// Positive inside.
-  func depth(_ px: Float, _ py: Float) -> Float {
-    radius - hypot(positive(abs(px - x) - halfWidth), positive(abs(py - y) - halfHeight))
-  }
-}
-let activeKey = Plate(x: 220.24, y: 220.24, halfWidth: 30.24, halfHeight: 30.24, radius: 34.72)
-let badge: Plate = {
-  let unit: Float = 11.2 * 9.4 / 10.5
-  return Plate(x: 285.2 - 5.25 * unit, y: 38.8 + 3.75 * unit, halfWidth: 3 * unit, halfHeight: 1.5 * unit, radius: 2.25 * unit)
-}()
-
-let ink = Color(8, 34, 64), ice = Color(225, 245, 255), light = Color(249, 255, 255)
-/// The light falls from the upper left.
-let sun = SIMD2<Float>(0.47, 0.882)
-
-/// The slopes and shades of a shape cut into the glass, at three widths of blur.
-struct Relief {
-  let shape: Field
-  let edge, soft, wide: Field
-
-  init(_ shape: Field) {
-    self.shape = shape
-    edge = shape.blurred(0.49)
-    soft = shape.blurred(1.296)
-    wide = shape.blurred(2.698)
-  }
-
-  struct Sample {
-    var shape, edge, soft, wide: Float
-    /// How much the surface faces the light; negative where it turns away.
-    var edgeTilt, softTilt, wideTilt: Float
-  }
-
-  func sample(_ column: Int, _ row: Int) -> Sample {
-    func tilt(_ field: Field, _ reach: Float, _ gain: Float) -> Float {
-      let h = Int((reach * pixelsPerUnit).rounded())
-      let dx = field.at(column + h, row) - field.at(column - h, row)
-      let dy = field.at(column, row + h) - field.at(column, row - h)
-      return -(sun.x * dx + sun.y * dy) * pixelsPerUnit / Float(2 * h) * gain
-    }
-    return Sample(
-      shape: shape.at(column, row), edge: edge.at(column, row), soft: soft.at(column, row), wide: wide.at(column, row),
-      edgeTilt: tilt(edge, 0.2, 1.08), softTilt: tilt(soft, 0.4, 3.16), wideTilt: tilt(wide, 0.6, 6.8)
-    )
-  }
-}
-
-/// A surface with a groove pressed into it, down to a floor of another color.
-func groove(_ surface: Color, _ floor: Color, _ s: Relief.Sample) -> Color {
-  let shade = clamp(0.83 * (0.39 * (1 - s.soft) + 0.14 * (1 - s.wide) + 0.14 * positive(-s.edgeTilt)
-    + 0.7 * positive(-s.softTilt) + 0.49 * positive(-s.wideTilt)))
-  let glint = clamp(1.07 * (0.62 * positive(s.edgeTilt) + 0.58 * positive(s.softTilt) + 0.26 * positive(s.wideTilt)))
-  let corner = clamp((0.88 - s.soft) * 1.6) * (0.89 - 0.6 * abs(s.softTilt))
-  let line = clamp(0.75 - 3 * abs(s.edge - 0.58)) * (0.44 - 0.27 * abs(s.softTilt))
-  let shaded = mix(floor, ink, clamp(shade + 0.48 * corner))
-  let lit = mix(mix(shaded, light, glint), light, line)
-  let lip = clamp(positive(s.edgeTilt) + 0.1 * positive(-s.edgeTilt))
-  return mix(mix(surface, light, lip), lit, s.shape)
-}
-
-/// The keys and the arrow: grooves, except Ї, which stands on the milky floor of the active key.
-func keys(_ glass: Color, _ x: Float, _ y: Float, _ column: Int, _ row: Int, _ relief: Relief) -> Color {
-  let s = relief.sample(column, row)
-  let depth = activeKey.depth(x, y)
-  let sheen = bell((0.18 * (x - activeKey.x) + y - activeKey.y) / 26)
-  let milk = 0.76 + 0.14 * sheen - 0.0012 * (y - activeKey.y)
-  let plain = 0.47 + 0.09 * bell((0.18 * x + y - 205) / 21) + 0.052 * (1 - y / 162)
-  let result = groove(glass, mix(glass, ice, plain + (milk - plain) * clamp(depth / 12)), s)
-  let inside = clamp((depth - 5) / 6)
-  guard inside > 0 else { return result }
-
-  func offset(_ field: Field, _ dx: Float, _ dy: Float) -> Float {
-    field.at(column - Int((dx * pixelsPerUnit).rounded()), row - Int((dy * pixelsPerUnit).rounded()))
-  }
-  let shadow = clamp(0.44 * (0.6 * (1 - offset(relief.soft, 1, 2.4)) + 0.2 * (1 - offset(relief.edge, 0.6, 1.4))
-    + 0.32 * (1 - s.soft) + 0.15 * (1 - s.wide)))
-  let bright = clamp(0.96 * (0.65 * positive(s.edgeTilt) + 0.54 * positive(s.softTilt) + 0.18 * positive(s.wideTilt)))
-  let dark = clamp(0.85 * (0.65 * positive(-s.edgeTilt) + 0.54 * positive(-s.softTilt) + 0.25 * positive(-s.wideTilt)))
-  let floor = mix(mix(glass, ice, milk), ink, shadow)
-  let letter = mix(mix(mix(glass, ice, 0.035 + 0.085 * sheen), light, bright), ink, dark)
-  return mix(result, mix(letter, floor, s.shape), inside)
-}
-
-/// The shadow of the badge on the glass around it.
-func badgeShadow(_ x: Float, _ y: Float) -> Float {
-  let reach: Float = 0.36
-  func distance(_ dx: Float, _ dy: Float) -> Float { positive(-badge.depth(x - dx * reach, y - dy * reach)) / reach }
-  if distance(0.65, 2.8) == 0 { return 0.18 }
-  return 0.247 * bell(distance(1.6, 5) / 5.8) + 0.2 * bell(distance(0.7, 2.4) / 2)
-}
-
-/// The count: a low plate on the glass with the digits cut into it.
-func count(_ glass: Color, _ x: Float, _ y: Float, _ column: Int, _ row: Int, _ digits: Relief) -> Color {
-  let depth = badge.depth(x, y)
-  let cover = clamp(depth * pixelsPerUnit + 0.5)
-  let around = mix(glass, ink, badgeShadow(x, y))
-  guard cover > 0 else { return around }
-  let u = x - min(max(x, badge.x - badge.halfWidth), badge.x + badge.halfWidth)
-  let v = y - min(max(y, badge.y - badge.halfHeight), badge.y + badge.halfHeight)
-  let tilt = -(sun.x * u + sun.y * v) / max(0.0001, hypot(u, v))
-  let milk = 0.78 + 0.11 * bell((0.18 * (x - badge.x) + y - badge.y) / 21) - 0.0012 * (y - badge.y)
-  var face = mix(glass, ice, milk)
-  if tilt < 0 {
-    face = mix(face, ink, -tilt * (0.39 * bell((depth - 0.4) / 1.14) + 0.06 * bell(depth / 2.45)))
-    face = mix(face, light, 0.42 * bell(depth / 0.45))
-  } else {
-    face = mix(face, light, tilt * (0.8 * bell((depth - 0.55) / 1.9) + 0.2 * bell(depth / 4.5)))
-  }
-  face = groove(face, mix(glass, ice, 0.14), digits.sample(column, row))
-  return mix(around, face, cover)
-}
-
 // MARK: - Icon
 
-/// Premultiplied pixels of the master.
-let master: [SIMD4<Float>] = {
-  func isBadge(_ column: Int, _ row: Int) -> Bool { unit(column) > 169.12 && unit(row) < 154.95 }
-  let keysRelief = Relief(drawing.filled { isBadge($0, $1) ? 0 : drawing.at($0, $1) })
-  let digits = Relief(drawing.filled { badge.depth(unit($0), unit($1)) > 2 ? 1 - drawing.at($0, $1) : 0 })
+/// Premultiplied RGBA of the empty tile with its shadow.
+let glassTile: [UInt8] = {
   let margin = (sheetSide - tileSide) / 2
-  let tile = drawing.filled { clamp(depth(unit($0) - margin, unit($1) - margin) * pixelsPerUnit + 0.5) }
+  let tile = Field(values: [Float](repeating: 0, count: side * side))
+    .filled { clamp(depth(unit($0) - margin, unit($1) - margin) * pixelsPerUnit + 0.5) }
   let shadow = tile.blurred(14 * tileSide / 824)
   let drop = side * 12 / 1024
 
-  var pixels = [SIMD4<Float>](repeating: .zero, count: side * side)
-  pixels.withUnsafeMutableBufferPointer { buffer in
-    nonisolated(unsafe) let pixels = buffer
+  var bytes = [UInt8](repeating: 0, count: side * side * 4)
+  bytes.withUnsafeMutableBufferPointer { buffer in
+    nonisolated(unsafe) let bytes = buffer
     eachRow { row in
       let y = unit(row)
       for column in 0..<side {
-        let x = unit(column)
         let cover = tile.at(column, row)
-        var paint = Color.zero
-        if cover > 0 {
-          let base = glass(x, y)
-          paint = isBadge(column, row) ? count(base, x, y, column, row, digits) : keys(base, x, y, column, row, keysRelief)
-          paint = paint.clamped(lowerBound: .zero, upperBound: Color(repeating: 255)) * cover
-        }
-        pixels[row * side + column] = SIMD4(paint, 255 * (cover + 0.35 * shadow.at(column, row - drop) * (1 - cover)))
+        let paint = cover > 0 ? glass(unit(column), y) * cover : .zero
+        let pixel = SIMD4(paint, 255 * (cover + 0.35 * shadow.at(column, row - drop) * (1 - cover)))
+          .rounded(.toNearestOrAwayFromZero)
+        for channel in 0..<4 { bytes[(row * side + column) * 4 + channel] = UInt8(pixel[channel]) }
       }
     }
   }
-  return pixels
+  return bytes
 }()
 
-func render(_ size: Int) -> Data {
-  let block = side / size
-  var bytes = [UInt8](repeating: 0, count: size * size * 4)
-  for row in 0..<size {
-    for column in 0..<size {
-      var total = SIMD4<Float>.zero
-      for y in row * block..<(row + 1) * block {
-        for x in column * block..<(column + 1) * block { total += master[y * side + x] }
-      }
-      let pixel = (total / Float(block * block)).rounded(.toNearestOrAwayFromZero)
-      for channel in 0..<4 { bytes[(row * size + column) * 4 + channel] = UInt8(pixel[channel]) }
-    }
-  }
-  let image = CGImage(
+func image(_ bytes: [UInt8], _ size: Int) -> CGImage {
+  CGImage(
     width: size, height: size, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: size * 4,
     space: CGColorSpace(name: CGColorSpace.sRGB)!,
     bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue),
     provider: CGDataProvider(data: Data(bytes) as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent
   )!
-  return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!
+}
+
+/// The approved sample: the English layout and 99 fixes.
+let master: [UInt8] = {
+  let icon = GlassIcon.image(on: image(glassTile, side), count: 99, active: .english)!
+  let row = icon.bytesPerRow
+  let data = [UInt8](icon.dataProvider!.data! as Data)
+  return (0..<side).flatMap { data[$0 * row..<$0 * row + side * 4] }
+}()
+
+/// Each pixel is the average of a block of the source, which is `side` wide.
+func png(_ source: [UInt8], _ size: Int) -> Data {
+  let block = side / size
+  var bytes = [UInt8](repeating: 0, count: size * size * 4)
+  for row in 0..<size {
+    for column in 0..<size {
+      var total = SIMD4<Int>.zero
+      for y in row * block..<(row + 1) * block {
+        for x in column * block..<(column + 1) * block {
+          let i = (y * side + x) * 4
+          total &+= SIMD4(Int(source[i]), Int(source[i + 1]), Int(source[i + 2]), Int(source[i + 3]))
+        }
+      }
+      for channel in 0..<4 {
+        bytes[(row * size + column) * 4 + channel] = UInt8((total[channel] + block * block / 2) / (block * block))
+      }
+    }
+  }
+  return NSBitmapImageRep(cgImage: image(bytes, size)).representation(using: .png, properties: [:])!
 }
 
 let files = FileManager.default
@@ -402,17 +280,17 @@ try files.createDirectory(at: iconset, withIntermediateDirectories: false)
 defer { try? files.removeItem(at: iconset) }
 for size in [16, 32, 128, 256, 512] {
   for scale in [1, 2] {
-    let png = render(size * scale)
-    try png.write(to: iconset.appendingPathComponent("icon_\(size)x\(size)\(scale == 2 ? "@2x" : "").png"))
+    let data = png(master, size * scale)
+    try data.write(to: iconset.appendingPathComponent("icon_\(size)x\(size)\(scale == 2 ? "@2x" : "").png"))
     if size * scale == 1024, let preview = CommandLine.arguments.dropFirst().first {
-      try png.write(to: URL(fileURLWithPath: preview))
+      try data.write(to: URL(fileURLWithPath: preview))
     }
   }
 }
-try files.createDirectory(at: output.deletingLastPathComponent(), withIntermediateDirectories: true)
+try png(glassTile, 512).write(to: resources.appendingPathComponent("GlassTile.png"))
 let process = try Process.run(
   URL(fileURLWithPath: "/usr/bin/iconutil"),
-  arguments: ["-c", "icns", iconset.path, "-o", output.path]
+  arguments: ["-c", "icns", iconset.path, "-o", resources.appendingPathComponent("AppIcon.icns").path]
 )
 process.waitUntilExit()
 guard process.terminationStatus == 0 else { throw CocoaError(.fileWriteUnknown) }

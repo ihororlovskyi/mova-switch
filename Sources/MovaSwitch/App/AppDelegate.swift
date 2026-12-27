@@ -24,6 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     settings: { [weak self] in self?.showSettings() },
     checkForUpdates: { [weak self] in self?.updater.show() }
   ))
+  private lazy var dockIcon = DockIcon(mainMenu: statusMenu.makeMainMenu())
   private lazy var updater: Updater = {
     let updater = Updater(
       version: version,
@@ -85,9 +86,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
 
   @objc private func refreshIcon() {
-    statusItem?.button?.image = StatusIcon.image(
-      count: corrector.correctionCount, active: InputSources.current()?.keyMap.language, isEnabled: settings.isEnabled
-    )
+    let count = corrector.correctionCount
+    let active = InputSources.current()?.keyMap.language
+    statusItem?.button?.image = StatusIcon.image(count: count, active: active, isEnabled: settings.isEnabled)
+    dockIcon.update(settings.showsInDock ? .init(count: settings.isEnabled ? count : 0, active: active) : nil)
   }
 
   private func refresh() {
@@ -110,6 +112,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     startMonitorIfPossible()
   }
 
+  private func setShowsInDock(_ showsInDock: Bool) {
+    settings.showsInDock = showsInDock
+    refreshIcon()
+    refreshSettings()
+    // Leaving the Dock sends the windows of the app behind the others.
+    settingsWindow?.present()
+  }
+
+  func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+    if !hasVisibleWindows { showSettings() }
+    return hasVisibleWindows
+  }
+
   private func requestPermissions() {
     Permissions.request()
     startMonitorIfPossible()
@@ -127,6 +142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
   private func connectSettings() {
     settingsModel.setEnabled = { [weak self] in self?.setEnabled($0) }
+    settingsModel.setShowsInDock = { [weak self] in self?.setShowsInDock($0) }
     settingsModel.setRecordsWords = { [weak self] in
       self?.settings.recordsWords = $0
       self?.refreshSettings()
@@ -150,6 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     settingsModel.launchesAtLogin = LoginItem.isOn
     settingsModel.loginNote = LoginItem.note
     settingsModel.isEnabled = settings.isEnabled
+    settingsModel.showsInDock = settings.showsInDock
     settingsModel.recordsWords = settings.recordsWords
     // While recording is on, a fix may add words at any moment: keep the button usable.
     settingsModel.hasHistory = settings.recordsWords || !history.isEmpty

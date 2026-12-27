@@ -67,16 +67,15 @@ enum StatusIcon {
       + [Layer(arrows, colors.arrow)]
   }
 
-  private static let letterA = "<path d=\"M-3.168 3.9L0 -3.9L3.168 3.9M-2.281 1.677H2.281\"/>"
-  private static let letterYi = """
-    <path d="M-1.128 -3.9H-1.128M1.128 -3.9H1.128M-1.937 -2.04H1.937M0 -2.04V3.9M-1.937 3.9H1.937"/>
-    """
+  /// Center lines around the middle of the key.
+  static let letterA = "M-3.168 3.9L0 -3.9L3.168 3.9M-2.281 1.677H2.281"
+  static let letterYi = "M-1.128 -3.9H-1.128M1.128 -3.9H1.128M-1.937 -2.04H1.937M0 -2.04V3.9M-1.937 3.9H1.937"
 
   /// Covers the key drawn before it where they overlap.
   private static func key(_ letter: String, at origin: CGFloat, isActive: Bool, _ colors: Palette) -> [Layer] {
     let plate = plate(x: origin, y: origin, width: 13, height: 13, radius: 3.35)
     let frame = "<rect x=\"\(origin + 0.5)\" y=\"\(origin + 0.5)\" width=\"12\" height=\"12\" rx=\"2.85\"/>"
-    let mark = "<g transform=\"translate(\(origin + 6.5) \(origin + 6.5))\" stroke-width=\"1.2\">\(letter)</g>"
+    let mark = "<g transform=\"translate(\(origin + 6.5) \(origin + 6.5))\" stroke-width=\"1.2\"><path d=\"\(letter)\"/></g>"
     return isActive
       ? [Layer(plate, colors.ink), .cut(mark)]
       : [.cut(plate), Layer(frame + mark, colors.ink)]
@@ -91,15 +90,8 @@ enum StatusIcon {
     default: (width, radius) = (15, 2.4)
     }
     let left = side - width
-    // Two digits are centered on the plate; the plus of "99+" moves them to the left.
-    let center = text.count > 2 ? left + 5.1 : left + width / 2
-    let marks = text.enumerated().map { index, character in
-      let x = switch (character, text.count) {
-      case ("+", _): left + 12.35
-      case (_, 1): center
-      default: center + (index == 0 ? -2.001 : 2.001)
-      }
-      return "<path transform=\"translate(\(x) 4)\" d=\"\(glyphs[character] ?? "")\"/>"
+    let marks = zip(text, offsets(text, width: width)).map { character, x in
+      "<path transform=\"translate(\(left + x) 4)\" d=\"\(glyphs[character] ?? "")\"/>"
     }.joined()
     return [
       .cut(plate(x: left - 1, y: -1, width: width + 2, height: 10, radius: radius + 1)),
@@ -108,13 +100,23 @@ enum StatusIcon {
     ]
   }
 
+  /// The middle of each character, from the left edge of the plate.
+  static func offsets(_ text: String, width: CGFloat) -> [CGFloat] {
+    switch text.count {
+    case 1: [width / 2]
+    case 2: [width / 2 - 2.001, width / 2 + 2.001]
+    // "99+": the plus moves the digits to the left.
+    default: [5.1 - 2.001, 5.1 + 2.001, 12.35]
+    }
+  }
+
   /// Filled with the color of the layer.
   private static func plate(x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat, radius: CGFloat) -> String {
     "<rect x=\"\(x)\" y=\"\(y)\" width=\"\(width)\" height=\"\(height)\" rx=\"\(radius)\" fill=\"currentColor\" stroke=\"none\"/>"
   }
 
   /// Center lines around the middle of the character; a digit is 2.28 wide and 5 high.
-  private static let glyphs: [Character: String] = [
+  static let glyphs: [Character: String] = [
     "0": "M0 -2.5C0.844 -2.5 1.14 -1.507 1.14 0C1.14 1.507 0.844 2.5 0 2.5C-0.844 2.5 -1.14 1.507 -1.14 0C-1.14 -1.507 -0.844 -2.5 0 -2.5Z",
     "1": "M-1.056 -1.627L0.056 -2.5V2.5M-1.14 2.5H1.14",
     "2": "M-1.14 -1.446C-1.056 -2.109 -0.611 -2.5 0 -2.5C0.667 -2.5 1.14 -2.025 1.14 -1.302C1.14 -0.121 -0.667 0.844 -1.14 2.5H1.14",

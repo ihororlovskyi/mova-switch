@@ -81,6 +81,24 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     menu.addItem(NSMenuItem(title: "Quit MovaSwitch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
   }
 
+  /// The menu bar of the app itself, for when it is in the Dock.
+  func makeMainMenu() -> NSMenu {
+    let appMenu = NSMenu()
+    appMenu.items = [
+      item("About MovaSwitch", #selector(showAbout)),
+      .separator(),
+      item("Settings…", #selector(showSettings), key: ","),
+      item("Check for Updates…", #selector(checkForUpdates)),
+      .separator(),
+      NSMenuItem(title: "Quit MovaSwitch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"),
+    ]
+    let mainMenu = NSMenu()
+    let appItem = NSMenuItem()
+    appItem.submenu = appMenu
+    mainMenu.addItem(appItem)
+    return mainMenu
+  }
+
   func menuWillOpen(_ menu: NSMenu) {
     // AppKit lays out the popup after menuWillOpen; place the version once tracking starts.
     RunLoop.main.perform(inModes: [.eventTracking]) { [weak self] in self?.placeVersion() }

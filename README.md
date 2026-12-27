@@ -56,10 +56,13 @@ place. While the app is off, the icon is gray, without the count, and MovaSwitch
 listen to the keyboard. The menu shows the exact number, the
 Enabled toggle and the state of both permissions, and opens:
 
-1. **Settings…** - Enabled, Launch at Login, the correction history, the
+1. **Settings…** - Enabled, Launch at Login, Show in Dock, the correction history, the
    exceptions and the permissions.
 2. **Check for Updates…** - compares this copy with the latest GitHub release.
 3. **About MovaSwitch** - version, commit, release date and links.
+
+**Show in Dock** is off by default. The Dock icon shows the same layout and number of fixes
+as the menu bar icon, and a click on it opens Settings.
 
 ## Privacy
 

@@ -3,6 +3,7 @@ import Foundation
 public final class Settings {
   private let defaults: UserDefaults
   private let enabledKey = "enabled"
+  private let dockKey = "showInDock"
   private let recordKey = "recordCorrectedWords"
   private let launchedKey = "launchedBuilds"
 
@@ -13,6 +14,12 @@ public final class Settings {
   public var isEnabled: Bool {
     get { defaults.object(forKey: enabledKey) as? Bool ?? true }
     set { defaults.set(newValue, forKey: enabledKey) }
+  }
+
+  /// Off until the user switches it on.
+  public var showsInDock: Bool {
+    get { defaults.bool(forKey: dockKey) }
+    set { defaults.set(newValue, forKey: dockKey) }
   }
 
   /// Off until the user switches it on.

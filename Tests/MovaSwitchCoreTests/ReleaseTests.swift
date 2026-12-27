@@ -131,6 +131,13 @@ struct SettingsAndHistoryTests {
     #expect(settings.recordsWords)
   }
 
+  @Test func theDockIconIsOffUntilSwitchedOn() {
+    let defaults = makeDefaults()
+    #expect(!Settings(defaults: defaults).showsInDock)
+    Settings(defaults: defaults).showsInDock = true
+    #expect(Settings(defaults: defaults).showsInDock)
+  }
+
   @Test func enabledSurvivesARestart() {
     let defaults = makeDefaults()
     Settings(defaults: defaults).isEnabled = false

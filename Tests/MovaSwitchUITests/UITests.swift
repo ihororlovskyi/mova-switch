@@ -297,6 +297,14 @@ struct MenuTests {
     #expect(!titles(menu.menu).contains { $0.hasPrefix("Keyboard tap") })
   }
 
+  @Test func theDockAppHasTheServiceItems() {
+    let main = StatusMenu(actions: MenuActions()).makeMainMenu()
+    #expect(main.items.count == 1)
+    #expect(titles(main.items[0].submenu!) == [
+      "About MovaSwitch", "-", "Settings…", "Check for Updates…", "-", "Quit MovaSwitch",
+    ])
+  }
+
   @Test func missingPermissionsAreNamed() {
     let menu = StatusMenu(actions: MenuActions())
     menu.update(MenuState(missingDictionaries: ["Ukrainian"]))
@@ -417,5 +425,53 @@ struct StatusIconTests {
     #expect(!image.isTemplate)
     #expect(image.accessibilityDescription == "MovaSwitch, Ukrainian layout, 100 corrections")
     #expect(StatusIcon.image(count: 1, active: nil).accessibilityDescription == "MovaSwitch, 1 correction")
+  }
+}
+
+struct GlassIconTests {
+  private let tile: CGImage = {
+    let file = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+      .appendingPathComponent("Sources/MovaSwitch/Resources/GlassTile.png")
+    return NSImage(contentsOf: file)!.cgImage(forProposedRect: nil, context: nil, hints: nil)!
+  }()
+
+  /// The brightness at points given in units of the mark, 0 to 22 from its upper left corner.
+  private func brightness(_ image: CGImage, at points: [(Double, Double)]) -> [Double] {
+    let bitmap = NSBitmapImageRep(cgImage: image)
+    let mark = Double(image.width) * 824 / 1024 * 246.4 / 290
+    let origin = (Double(image.width) - mark) / 2
+    return points.map { x, y in
+      let color = bitmap.colorAt(x: Int(origin + x * mark / 22), y: Int(origin + y * mark / 22))!
+      return Double(color.redComponent + color.greenComponent + color.blueComponent) / 3
+    }
+  }
+
+  @Test func theKeyOfTheLayoutIsRaised() throws {
+    // Inside the A key and inside the Ї key, beside the letters.
+    let keys = [(2.5, 5.0), (11.5, 17.0)]
+    let glass = brightness(tile, at: keys)
+    let raised = { (active: Language?) in
+      zip(brightness(try #require(GlassIcon.image(on: tile, count: 0, active: active)), at: keys), glass).map { $0 - $1 > 0.1 }
+    }
+    #expect(try raised(.english) == [true, false])
+    #expect(try raised(.ukrainian) == [false, true])
+    #expect(try raised(nil) == [false, false])
+  }
+
+  @Test func theCountIsThePlateOfTheMenuBarIcon() throws {
+    // Parts of the plate: for "99+" only, from two digits, for any number.
+    let plate = [(8.0, 3.0), (12.1, 4.5), (21.0, 3.0)]
+    let glass = brightness(tile, at: plate)
+    for (count, wanted) in [(0, "   "), (1, "  #"), (9, "  #"), (10, " ##"), (99, " ##"), (100, "###")] {
+      let icon = try #require(GlassIcon.image(on: tile, count: count, active: .ukrainian))
+      let shown = zip(brightness(icon, at: plate), glass).map { $0 - $1 > 0.1 ? "#" : " " }.joined()
+      #expect(shown == wanted, "count \(count)")
+    }
+  }
+
+  @Test func theSizeIsTheSizeOfTheTile() throws {
+    let icon = try #require(GlassIcon.image(on: tile, count: 100, active: nil))
+    #expect(icon.width == 512 && icon.height == 512)
   }
 }

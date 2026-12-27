@@ -7,6 +7,7 @@ final class SettingsModel: ObservableObject {
   /// Why Launch at Login is not in the state the user asked for.
   @Published var loginNote: String?
   @Published var isEnabled = true
+  @Published var showsInDock = false
   @Published var recordsWords = false
   @Published var hasHistory = false
   @Published var exceptions: [String] = []
@@ -17,6 +18,7 @@ final class SettingsModel: ObservableObject {
 
   var setLaunchesAtLogin: (Bool) -> Void = { _ in }
   var setEnabled: (Bool) -> Void = { _ in }
+  var setShowsInDock: (Bool) -> Void = { _ in }
   var setRecordsWords: (Bool) -> Void = { _ in }
   var clearHistory: () -> Void = {}
   var removeExceptions: (Set<String>) -> Void = { _ in }
@@ -34,6 +36,7 @@ struct SettingsView: View {
         row("Enabled", model.isEnabled) { model.setEnabled($0) }
         row("Launch at Login", model.launchesAtLogin) { model.setLaunchesAtLogin($0) }
         if let note = model.loginNote { caption(note) }
+        row("Show in Dock", model.showsInDock) { model.setShowsInDock($0) }
       }
       Section("Correction history") {
         Text("Count always kept")
