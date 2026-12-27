@@ -30,6 +30,7 @@ final class SettingsModel: ObservableObject {
 struct SettingsView: View {
   @ObservedObject var model: SettingsModel
   @State private var selection: Set<String> = []
+  private static let exceptionHeight: CGFloat = 24
 
   var body: some View {
     Form {
@@ -61,10 +62,17 @@ struct SettingsView: View {
           caption("macOS did not let MovaSwitch save the newest exceptions. They work until it quits.")
         }
         if !model.exceptions.isEmpty {
-          List(model.exceptions, id: \.self, selection: $selection) { Text($0) }
-            .listStyle(.bordered)
-            .scrollDisabled(false)
-            .frame(height: 96)
+          // A list never scrolls inside a grouped form, so it has its full height in a scroll view.
+          ScrollView {
+            List(model.exceptions, id: \.self, selection: $selection) { Text($0) }
+              .listStyle(.plain)
+              .environment(\.defaultMinListRowHeight, Self.exceptionHeight)
+              .frame(height: CGFloat(model.exceptions.count) * Self.exceptionHeight)
+          }
+          .environment(\.isScrollEnabled, true)
+          .frame(height: 96)
+          .background(Color(nsColor: .controlBackgroundColor))
+          .border(.separator)
         }
         HStack {
           Spacer()

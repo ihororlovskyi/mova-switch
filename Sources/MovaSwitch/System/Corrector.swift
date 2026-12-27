@@ -104,9 +104,13 @@ final class Corrector {
     onUndoKeyChange?(nil)
   }
 
-  /// The fix itself switches the layout too; any other layout ends the undo.
+  /// Every change of the layout ends the undo, except the switch of the fix itself, which macOS
+  /// announces within a few dozen milliseconds, sometimes twice.
   func layoutChanged() {
-    if let undo, InputSources.currentID() != undo.fix.layoutID { forgetUndo() }
+    guard let undo else { return }
+    let isOwnSwitch = ContinuousClock.now - undo.time < .milliseconds(500)
+      && InputSources.currentID() == undo.fix.layoutID
+    if !isOwnSwitch { forgetUndo() }
   }
 
   private func undoPressed(_ keyCode: UInt16) {

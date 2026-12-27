@@ -316,6 +316,32 @@ struct MenuTests {
 }
 
 @MainActor
+struct SettingsTests {
+  @Test func aLongListOfExceptionsScrolls() async throws {
+    let model = SettingsModel()
+    model.exceptions = (1...30).map { "слово\($0)" }
+    model.hasExceptions = true
+    let window = SettingsWindow.make(model: model)
+    for _ in 0..<5 {
+      window.contentView?.layoutSubtreeIfNeeded()
+      try await Task.sleep(for: .milliseconds(60))
+    }
+    func tables(_ view: NSView) -> [NSTableView] {
+      (view as? NSTableView).map { [$0] } ?? view.subviews.flatMap(tables)
+    }
+    let list = try #require(tables(window.contentView!).first { $0.numberOfRows == 30 })
+    let scroll = try #require(list.enclosingScrollView?.superview?.enclosingScrollView)
+    #expect(scroll.hasVerticalScroller && scroll.contentView.bounds.height < 100)
+    // Nothing is cut off at the end of the list.
+    #expect(list.rect(ofRow: 29).maxY <= scroll.documentView!.frame.height)
+    let wheel = try #require(CGEvent(scrollWheelEvent2Source: nil, units: .line, wheelCount: 1, wheel1: -3, wheel2: 0, wheel3: 0))
+    scroll.scrollWheel(with: try #require(NSEvent(cgEvent: wheel)))
+    try await Task.sleep(for: .milliseconds(300))
+    #expect(scroll.contentView.bounds.minY > 0)
+  }
+}
+
+@MainActor
 struct AboutTests {
   private func texts(_ view: NSView) -> [String] {
     if let button = view as? NSButton { return [button.title] }
