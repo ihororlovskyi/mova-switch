@@ -60,10 +60,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     )
     connectSettings()
     startMonitorIfPossible()
-    // Permission may be granted while the app runs; retry until the tap exists.
-    retryTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
-      MainActor.assumeIsolated { self?.startMonitorIfPossible() }
-    }
     // A new ad-hoc signed build can lose its permissions: ask once after an install or update.
     if settings.noteLaunch(of: version.buildID) {
       requestPermissions()
@@ -71,12 +67,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
 
   private func startMonitorIfPossible() {
-    if !monitor.isRunning, Permissions.canListen {
+    if settings.isEnabled, !monitor.isRunning, Permissions.canListen {
       monitor.start()
     }
-    if monitor.isRunning {
+    if monitor.isRunning || (!settings.isEnabled && Permissions.canListen) {
       retryTimer?.invalidate()
       retryTimer = nil
+    } else if retryTimer == nil {
+      // Permission may be granted while the app runs; retry until the tap exists.
+      retryTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
+        MainActor.assumeIsolated { self?.startMonitorIfPossible() }
+      }
     }
     refresh()
     // A permission may have just been granted. Not done after a correction: typing must not wait.
@@ -105,8 +106,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
   private func setEnabled(_ isEnabled: Bool) {
     settings.isEnabled = isEnabled
-    refresh()
-    refreshSettings()
+    if !isEnabled { monitor.stop() }
+    startMonitorIfPossible()
   }
 
   private func requestPermissions() {

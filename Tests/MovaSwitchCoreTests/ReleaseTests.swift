@@ -131,6 +131,14 @@ struct SettingsAndHistoryTests {
     #expect(settings.recordsWords)
   }
 
+  @Test func enabledSurvivesARestart() {
+    let defaults = makeDefaults()
+    Settings(defaults: defaults).isEnabled = false
+    #expect(!Settings(defaults: defaults).isEnabled)
+    Settings(defaults: defaults).isEnabled = true
+    #expect(Settings(defaults: defaults).isEnabled)
+  }
+
   @Test func eachBuildIsNotedOnce() {
     let settings = Settings(defaults: makeDefaults())
     #expect(settings.noteLaunch(of: "0.0.2 a"))

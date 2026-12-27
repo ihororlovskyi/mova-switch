@@ -50,6 +50,7 @@ final class KeyboardMonitor {
   private var layoutID: String?
   private var watchdog: Timer?
   private var lastKeyTime = ContinuousClock.now
+  private var isStopped = false
   private let inputCount = OSAllocatedUnfairLock(initialState: InputCount())
 
   private static let space: UInt16 = 49
@@ -87,7 +88,11 @@ final class KeyboardMonitor {
   var isRunning: Bool { tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false }
 
   func start() {
-    guard tap == nil else { return }
+    isStopped = false
+    if let tap {
+      CGEvent.tapEnable(tap: tap, enable: true)
+      return
+    }
     let mask = (1 << CGEventType.keyDown.rawValue)
       | (1 << CGEventType.leftMouseDown.rawValue)
       | (1 << CGEventType.rightMouseDown.rawValue)
@@ -115,6 +120,16 @@ final class KeyboardMonitor {
     }
   }
 
+  /// No input reaches the app until the next `start()`; what was collected is dropped.
+  func stop() {
+    isStopped = true
+    if let tap { CGEvent.tapEnable(tap: tap, enable: false) }
+    watchdog?.invalidate()
+    watchdog = nil
+    onInput()
+    interrupt()
+  }
+
   /// Runs on the tap's thread.
   private func receive(_ type: CGEventType, _ event: CGEvent) {
     if event.getIntegerValueField(.eventSourceUserData) == syntheticEventMarker { return }
@@ -140,6 +155,8 @@ final class KeyboardMonitor {
   }
 
   private func handle(_ input: Input) {
+    // Input from before the stop, or the notice that the tap is off.
+    guard !isStopped else { return }
     if !input.isUndo { onInput() }
     if ContinuousClock.now - input.time > Self.maxDelay { breakWord() }
     switch input.type {

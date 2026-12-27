@@ -63,7 +63,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
     menu.addItem(disabled("Input Monitoring: \(state.canListen ? "allowed" : "not allowed")"))
     menu.addItem(disabled("Accessibility: \(state.canPost ? "allowed" : "not allowed")"))
-    if state.canListen && !state.isTapRunning {
+    if state.isEnabled && state.canListen && !state.isTapRunning {
       menu.addItem(disabled("Keyboard tap not running - quit and reopen"))
     }
     if !state.canListen || !state.canPost {

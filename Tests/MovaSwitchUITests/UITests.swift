@@ -285,6 +285,18 @@ struct MenuTests {
     #expect(menu.menu.items.filter { $0.view != nil }.count == 1)
   }
 
+  @Test func aSwitchedOffAppCanBeSwitchedOnAgain() throws {
+    var toggles = 0
+    let menu = StatusMenu(actions: MenuActions(toggleEnabled: { toggles += 1 }))
+    menu.update(MenuState(isEnabled: false, canListen: true, canPost: true))
+    let enabled = try #require(menu.menu.items.first { $0.title == "Enabled" })
+    #expect(enabled.state == .off && enabled.isEnabled)
+    menu.menu.performActionForItem(at: menu.menu.index(of: enabled))
+    #expect(toggles == 1)
+    // The keyboard tap is stopped on purpose.
+    #expect(!titles(menu.menu).contains { $0.hasPrefix("Keyboard tap") })
+  }
+
   @Test func missingPermissionsAreNamed() {
     let menu = StatusMenu(actions: MenuActions())
     menu.update(MenuState(missingDictionaries: ["Ukrainian"]))
@@ -342,7 +354,7 @@ struct StatusIconTests {
 
   @Test func theActiveKeyIsFilledInBothThemes() {
     // Inside the A key and inside the Ї key, beside the letters.
-    let keys = [(5.8, 1.8), (13.0, 16.2)]
+    let keys = [(6.5, 1.5), (11.0, 15.0)]
     let ukrainian = StatusIcon.image(count: 0, active: .ukrainian)
     #expect(colors(ukrainian, .aqua, at: keys) == ["clear", "000000"])
     #expect(colors(ukrainian, .darkAqua, at: keys) == ["clear", "ffffff"])
@@ -350,38 +362,51 @@ struct StatusIconTests {
     #expect(colors(StatusIcon.image(count: 0, active: nil), .aqua, at: keys) == ["clear", "clear"])
   }
 
-  @Test func theWholeMarkIsGrayWhileOff() {
-    let icon = StatusIcon.image(count: 10, active: .english, isEnabled: false)
-    // The filled A key, the frame of the Ї key and the plate of the count.
-    let marks = [(5.8, 1.8), (10.9, 16.2), (13.0, 5.5)]
-    #expect(colors(icon, .aqua, at: marks) == ["919191", "919191", "919191"])
-    #expect(colors(icon, .darkAqua, at: marks) == ["6c6c6c", "6c6c6c", "6c6c6c"])
-    #expect(icon.accessibilityDescription == "MovaSwitch, off, English layout, 10 corrections")
+  /// Without an active key the A key is in front: the frame of the Ї key does not cross it.
+  @Test func theKeysNeverCross() {
+    #expect(colors(StatusIcon.image(count: 0, active: nil), .aqua, at: [(9.5, 11.5)]) == ["clear"])
+  }
+
+  @Test func aSwitchedOffAppShowsTheGrayMarkWithoutTheCount() {
+    // The filled A key, the frame of the Ї key, both arrows; then the plate of the count.
+    let marks = [(6.5, 1.5), (9.5, 17.0), (2.0, 15.5), (20.0, 6.5), (18.0, 7.5)]
+    for count in [0, 1, 10, 100] {
+      let icon = StatusIcon.image(count: count, active: .english, isEnabled: false)
+      #expect(colors(icon, .aqua, at: marks) == ["919191", "919191", "919191", "919191", "clear"])
+      #expect(colors(icon, .darkAqua, at: marks) == ["6c6c6c", "6c6c6c", "6c6c6c", "6c6c6c", "clear"])
+      #expect(icon.accessibilityDescription == "MovaSwitch, off, English layout")
+    }
   }
 
   @Test func theArrowStaysGrayWhenTheThemeChanges() {
     let icon = StatusIcon.image(count: 5, active: .english)
-    let arrow = [(2.3, 15.5)]
+    let arrow = [(2.0, 15.5)]
     #expect(colors(icon, .aqua, at: arrow) == ["919191"])
     #expect(colors(icon, .darkAqua, at: arrow) == ["6c6c6c"])
     #expect(colors(icon, .vibrantDark, at: arrow) == ["6c6c6c"])
     #expect(colors(icon, .aqua, at: arrow) == ["919191"])
   }
 
-  /// The second arrow gives way to the count; one digit takes the right part of its place.
+  /// The second arrow gives way to the count, and comes back when the only fix is undone.
   @Test func theCountReplacesTheSecondArrow() {
-    let arrow = [(15.5, 2.3)]
-    #expect(colors(StatusIcon.image(count: 0, active: nil), .aqua, at: arrow) == ["919191"])
-    #expect(colors(StatusIcon.image(count: 1, active: nil), .aqua, at: arrow) == ["clear"])
-    // The margins of the plate: the left one for two digits, the bottom one for any number.
-    let plate = [(13.0, 5.5), (17.6, 7.0)]
+    let arrow = [(20.0, 6.5)]
+    // Parts of the plate: for "99+" only, from two digits, for any number, its right edge.
+    let plate = [(8.3, 1.6), (13.2, 7.2), (18.0, 7.5), (21.8, 4.0)]
     let expected = [
-      0: ["clear", "clear"], 1: ["clear", "000000"], 9: ["clear", "000000"],
-      10: ["000000", "000000"], 99: ["000000", "000000"], 100: ["000000", "000000"],
+      (0, "    "), (1, "  ##"), (0, "    "), (9, "  ##"), (10, " ###"), (99, " ###"), (100, "####"),
     ]
-    for (count, wanted) in expected {
-      #expect(colors(StatusIcon.image(count: count, active: nil), .aqua, at: plate) == wanted, "count \(count)")
+    for active in [Language.english, .ukrainian, nil] {
+      for (count, wanted) in expected {
+        let icon = StatusIcon.image(count: count, active: active)
+        #expect((colors(icon, .aqua, at: arrow) == ["919191"]) == (count == 0), "count \(count)")
+        // The filled A key is under the left end of the widest plate.
+        let points = active == .english ? Array(plate.dropFirst()) : plate
+        let shown = colors(icon, .aqua, at: points).map { $0 == "000000" ? "#" : " " }.joined()
+        #expect(shown == String(wanted.suffix(points.count)), "count \(count)")
+      }
     }
+    // The digit is a hole in the plate.
+    #expect(colors(StatusIcon.image(count: 1, active: nil), .aqua, at: [(18.0, 4.0)]) == ["clear"])
   }
 
   @Test func theSizeNeverChanges() {
