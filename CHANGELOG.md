@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.3 - Unreleased
+
+### Added
+
+1. Cmd-Z right after a fix brings back the typed text and the layout, and the word is not
+   fixed again. It works until the next key press or click, for 10 seconds at most.
+2. Settings lists these exceptions and removes them. They are saved on this Mac only.
+
 ## 0.0.2 - Unreleased
 
 ### Added

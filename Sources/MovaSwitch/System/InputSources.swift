@@ -39,6 +39,14 @@ enum InputSources {
     TISSelectInputSource(layout.source)
   }
 
+  /// The key that types "z" with Command held, which differs in Dvorak and Colemak.
+  static func undoKeyCode(in layout: Layout) -> UInt16? {
+    let commandModifier = UInt32((cmdKey >> 8) & 0xFF)
+    return withKeyboardLayout(layout.source) { keyboard in
+      (UInt16(0)...50).first { translate(keyboard, $0, commandModifier) == "z" }
+    } ?? nil
+  }
+
   private static var cache: [String: LayoutKeyMap] = [:]
 
   private static func layout(for source: TISInputSource) -> Layout? {
@@ -62,17 +70,23 @@ enum InputSources {
   }
 
   private static func keyMap(for source: TISInputSource, id: String, language: Language) -> LayoutKeyMap? {
-    guard let pointer = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
-    let data = Unmanaged<CFData>.fromOpaque(pointer).takeUnretainedValue()
-    guard let bytes = CFDataGetBytePtr(data) else { return nil }
     let shiftModifier = UInt32((shiftKey >> 8) & 0xFF)
-    var table: [UInt16: (String, String)] = [:]
-    bytes.withMemoryRebound(to: UCKeyboardLayout.self, capacity: 1) { layout in
+    return withKeyboardLayout(source) { layout in
+      var table: [UInt16: (String, String)] = [:]
       for code in UInt16(0)...50 where ![36, 48, 49].contains(code) {
         table[code] = (translate(layout, code, 0), translate(layout, code, shiftModifier))
       }
+      return KeyMap(id: id, language: language, table: table)
     }
-    return KeyMap(id: id, language: language, table: table)
+  }
+
+  private static func withKeyboardLayout<Result>(
+    _ source: TISInputSource, _ body: (UnsafePointer<UCKeyboardLayout>) -> Result
+  ) -> Result? {
+    guard let pointer = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
+    let data = Unmanaged<CFData>.fromOpaque(pointer).takeUnretainedValue()
+    guard let bytes = CFDataGetBytePtr(data) else { return nil }
+    return bytes.withMemoryRebound(to: UCKeyboardLayout.self, capacity: 1, body)
   }
 
   /// Empty for a dead key: words with one are left alone.

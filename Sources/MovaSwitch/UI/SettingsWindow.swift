@@ -9,6 +9,9 @@ final class SettingsModel: ObservableObject {
   @Published var isEnabled = true
   @Published var recordsWords = false
   @Published var hasHistory = false
+  @Published var exceptions: [String] = []
+  /// Also true for a file that could not be read.
+  @Published var hasExceptions = false
   @Published var canListen = false
   @Published var canPost = false
 
@@ -16,11 +19,14 @@ final class SettingsModel: ObservableObject {
   var setEnabled: (Bool) -> Void = { _ in }
   var setRecordsWords: (Bool) -> Void = { _ in }
   var clearHistory: () -> Void = {}
+  var removeExceptions: (Set<String>) -> Void = { _ in }
+  var clearExceptions: () -> Void = {}
   var openPrivacySettings: () -> Void = {}
 }
 
 struct SettingsView: View {
   @ObservedObject var model: SettingsModel
+  @State private var selection: Set<String> = []
 
   var body: some View {
     Form {
@@ -44,6 +50,25 @@ struct SettingsView: View {
           }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      Section("Exceptions") {
+        caption("Press ⌘Z right after a fix to undo it. The word is saved here as typed and is not fixed again.")
+        if !model.exceptions.isEmpty {
+          List(model.exceptions, id: \.self, selection: $selection) { Text($0) }
+            .listStyle(.bordered)
+            .scrollDisabled(false)
+            .frame(height: 96)
+        }
+        HStack {
+          Spacer()
+          Button("Remove") {
+            model.removeExceptions(selection)
+            selection = []
+          }
+          .disabled(selection.isEmpty)
+          Button("Clear Exceptions…") { model.clearExceptions() }
+            .disabled(!model.hasExceptions)
+        }
       }
       Section("Permissions") {
         permission("Input Monitoring", model.canListen)

@@ -10,14 +10,14 @@ public final class CorrectionHistory: @unchecked Sendable {
 
   public static let limit = 1000
 
-  public let file: URL
-  /// The next content while it is being written; it stays behind when a write is cut off.
-  var draft: URL { file.appendingPathExtension("new") }
+  private let storage: PrivateFile
+  public var file: URL { storage.url }
+  var draft: URL { storage.draft }
   /// Writes happen here, so recording never delays typing.
   private let queue = DispatchQueue(label: "mova-switch.history")
 
   public init(file: URL) {
-    self.file = file
+    storage = PrivateFile(url: file)
   }
 
   public static var defaultFile: URL {
@@ -28,23 +28,12 @@ public final class CorrectionHistory: @unchecked Sendable {
   /// True only when no words are on disk for certain: a file that cannot be looked at counts
   /// as history, so it can still be cleared and the failure explained. Waits for pending writes.
   public var isEmpty: Bool {
-    queue.sync {
-      [file, draft].allSatisfy { url in
-        do {
-          _ = try FileManager.default.attributesOfItem(atPath: url.path)
-          return false
-        } catch {
-          return (error as? CocoaError)?.code == .fileReadNoSuchFile
-        }
-      }
-    }
+    queue.sync { storage.isAbsent }
   }
 
   public func entries() -> [Entry] {
     queue.sync {
-      let decoder = JSONDecoder()
-      decoder.dateDecodingStrategy = .iso8601
-      return (lines() ?? []).compactMap { try? decoder.decode(Entry.self, from: $0) }
+      (lines() ?? []).compactMap { try? Self.decoder.decode(Entry.self, from: $0) }
     }
   }
 
@@ -59,50 +48,37 @@ public final class CorrectionHistory: @unchecked Sendable {
     }
   }
 
+  /// Drops the newest entry when it is this text: its fix was undone.
+  public func removeLast(_ text: String) {
+    queue.async { [self] in
+      guard var lines = lines(), let last = lines.last,
+            let entry = try? Self.decoder.decode(Entry.self, from: last), entry.text == text else { return }
+      lines.removeLast()
+      if lines.isEmpty { _ = storage.remove() } else { write(lines[...]) }
+    }
+  }
+
   /// False when the file could not be removed.
   @discardableResult
   public func clear() -> Bool {
-    queue.sync {
-      // The draft too: it holds words. Only "there is no such file" counts as removed.
-      [file, draft].map { url in
-        do {
-          try FileManager.default.removeItem(at: url)
-          return true
-        } catch {
-          return (error as? CocoaError)?.code == .fileNoSuchFile
-        }
-      }.allSatisfy { $0 }
-    }
+    queue.sync { storage.remove() }
   }
 
   /// The stored lines, none when there is no file yet; nil when the file cannot be read.
   private func lines() -> [Data]? {
-    do {
-      return try Data(contentsOf: file).split(separator: 0x0A).map { Data($0) }
-    } catch {
-      return (error as? CocoaError)?.code == .fileReadNoSuchFile ? [] : nil
-    }
+    storage.read()?.split(separator: 0x0A).map { Data($0) }
   }
 
   private func write(_ lines: ArraySlice<Data>) {
-    let data = lines.reduce(into: Data()) { data, line in
+    storage.write(lines.reduce(into: Data()) { data, line in
       data.append(line)
       data.append(0x0A)
-    }
-    let files = FileManager.default
-    let folder = file.deletingLastPathComponent()
-    try? files.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-    // The new content goes into a private file beside the old one and replaces it in one
-    // step, so a failed or interrupted write keeps the earlier history.
-    defer { try? files.removeItem(at: draft) }
-    guard files.createFile(atPath: draft.path, contents: nil, attributes: [.posixPermissions: 0o600]),
-          let handle = try? FileHandle(forWritingTo: draft) else { return }
-    do {
-      try handle.write(contentsOf: data)
-      try handle.close()
-    } catch {
-      return
-    }
-    _ = rename(draft.path, file.path)
+    })
   }
+
+  private static let decoder: JSONDecoder = {
+    let decoder = JSONDecoder()
+    decoder.dateDecodingStrategy = .iso8601
+    return decoder
+  }()
 }

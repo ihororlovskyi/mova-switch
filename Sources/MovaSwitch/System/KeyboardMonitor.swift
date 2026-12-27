@@ -14,8 +14,21 @@ let syntheticEventMarker: Int64 = 0x6D6F_7661 // "mova"
 /// The tap has a thread of its own that only counts the input and passes it on, so
 /// input that arrives while a word is being judged on the main thread is noticed.
 final class KeyboardMonitor {
-  /// The closure tells whether the caret is still right after the word and its Space.
-  typealias WordHandler = ([KeyStroke], () -> Bool) -> Void
+  struct Caret {
+    /// The caret is still right after the word and its Space, and the word is fresh.
+    let isInPlace: () -> Bool
+    /// The same for a fix that has been made: Cmd-Z that undoes it does not count, nor does time.
+    let isAfterFix: () -> Bool
+  }
+
+  typealias WordHandler = ([KeyStroke], Caret) -> Void
+
+  private struct InputCount {
+    var all = 0
+    /// Without the presses of the undo key.
+    var beforeUndo = 0
+    var undoKeyCode: UInt16?
+  }
 
   private struct Input {
     let type: CGEventType
@@ -23,19 +36,21 @@ final class KeyboardMonitor {
     let flags: CGEventFlags
     let isRepeat: Bool
     /// How many key presses and clicks there were, this one included.
-    let number: Int
+    let number: InputCount
+    let isUndo: Bool
     let time = ContinuousClock.now
   }
 
   private let onWord: WordHandler
   private let onInterruption: () -> Void
+  private let onInput: () -> Void
   private var tap: CFMachPort?
   private var buffer = WordBuffer()
   private var app: pid_t?
   private var layoutID: String?
   private var watchdog: Timer?
   private var lastKeyTime = ContinuousClock.now
-  private let inputCount = OSAllocatedUnfairLock(initialState: 0)
+  private let inputCount = OSAllocatedUnfairLock(initialState: InputCount())
 
   private static let space: UInt16 = 49
   private static let delete: UInt16 = 51
@@ -49,15 +64,25 @@ final class KeyboardMonitor {
   /// digits, punctuation keys that carry х ї ж є б ю ґ ʼ in Ukrainian).
   private static let wordKeys = Set<UInt16>((0...50).filter { ![36, 48, 49].contains($0) }.map(UInt16.init))
 
-  init(onWord: @escaping WordHandler, onInterruption: @escaping () -> Void) {
+  /// `onInput` reports every key press, click and app change except the undo key.
+  init(onWord: @escaping WordHandler, onInterruption: @escaping () -> Void, onInput: @escaping () -> Void) {
     self.onWord = onWord
     self.onInterruption = onInterruption
+    self.onInput = onInput
     NSWorkspace.shared.notificationCenter.addObserver(
       forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main
-    ) { [weak self] _ in self?.interrupt() }
+    ) { [weak self] _ in
+      self?.onInput()
+      self?.interrupt()
+    }
   }
 
   private static var activeApp: pid_t? { NSWorkspace.shared.frontmostApplication?.processIdentifier }
+
+  /// The key that undoes the last fix together with Command, while there is one to undo.
+  func setUndoKeyCode(_ keyCode: UInt16?) {
+    inputCount.withLock { $0.undoKeyCode = keyCode }
+  }
 
   var isRunning: Bool { tap.map { CGEvent.tapIsEnabled(tap: $0) } ?? false }
 
@@ -93,21 +118,29 @@ final class KeyboardMonitor {
   /// Runs on the tap's thread.
   private func receive(_ type: CGEventType, _ event: CGEvent) {
     if event.getIntegerValueField(.eventSourceUserData) == syntheticEventMarker { return }
-    let number = inputCount.withLock { count in
-      count += 1
-      return count
+    let keyCode = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
+    let isCommandOnly = event.flags.intersection(
+      [.maskCommand, .maskShift, .maskControl, .maskAlternate]
+    ) == .maskCommand
+    let (number, isUndo) = inputCount.withLock { count in
+      let isUndo = type == .keyDown && isCommandOnly && keyCode == count.undoKeyCode
+      count.all += 1
+      if !isUndo { count.beforeUndo += 1 }
+      return (count, isUndo)
     }
     let input = Input(
       type: type,
-      keyCode: UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode)),
+      keyCode: keyCode,
       flags: event.flags,
       isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
-      number: number
+      number: number,
+      isUndo: isUndo
     )
     DispatchQueue.main.async { self.handle(input) }
   }
 
   private func handle(_ input: Input) {
+    if !input.isUndo { onInput() }
     if ContinuousClock.now - input.time > Self.maxDelay { breakWord() }
     switch input.type {
     case .tapDisabledByTimeout, .tapDisabledByUserInput:
@@ -174,10 +207,15 @@ final class KeyboardMonitor {
         interrupt()
         return
       }
-      onWord(word) {
-        inputCount.withLock { $0 } == input.number && Self.activeApp == activeApp
-          && ContinuousClock.now - input.time < Self.maxDelay
-      }
+      onWord(word, Caret(
+        isInPlace: { [inputCount] in
+          inputCount.withLock { $0.all } == input.number.all && Self.activeApp == activeApp
+            && ContinuousClock.now - input.time < Self.maxDelay
+        },
+        isAfterFix: { [inputCount] in
+          inputCount.withLock { $0.beforeUndo } == input.number.beforeUndo && Self.activeApp == activeApp
+        }
+      ))
     case Self.delete:
       buffer.deleteLast()
       if buffer.isBroken { breakWord() }

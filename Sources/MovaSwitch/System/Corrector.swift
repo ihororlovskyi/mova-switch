@@ -7,14 +7,32 @@ import MovaSwitchCore
 final class Corrector {
   private let settings: Settings
   private let history: CorrectionHistory
+  private let exceptions: Exceptions
   private let lexicon = SpellCheckerLexicon()
   private var held = HeldWords()
   private(set) var correctionCount = 0
   var onCorrection: (() -> Void)?
+  /// A fix was undone, so there is a new exception.
+  var onUndo: (() -> Void)?
+  /// The key that undoes the last fix, nil when there is none to undo.
+  var onUndoKeyChange: ((UInt16?) -> Void)?
 
-  init(settings: Settings, history: CorrectionHistory) {
+  private struct Undo {
+    let fix: LastFix
+    let previous: InputSources.Layout
+    let isRecorded: Bool
+    let keyCode: UInt16
+    let caret: KeyboardMonitor.Caret
+    let time = ContinuousClock.now
+  }
+  private var undo: Undo?
+  private var undoTimer: Timer?
+  private lazy var undoKey = UndoKey { [weak self] in self?.undoPressed() }
+
+  init(settings: Settings, history: CorrectionHistory, exceptions: Exceptions) {
     self.settings = settings
     self.history = history
+    self.exceptions = exceptions
   }
 
   /// Languages whose spell-checker dictionary is not on this Mac; fixes are off until it is.
@@ -22,13 +40,15 @@ final class Corrector {
     [.english, .ukrainian].filter { !lexicon.isReady(for: $0) }
   }
 
-  func wordFinished(_ strokes: [KeyStroke], isCaretInPlace: () -> Bool) {
+  func wordFinished(_ strokes: [KeyStroke], caret: KeyboardMonitor.Caret) {
     guard settings.isEnabled, Permissions.canPost, missingDictionaries.isEmpty,
           let current = InputSources.current(),
-          let alternative = InputSources.alternative(to: current.keyMap.language) else {
+          let alternative = InputSources.alternative(to: current.keyMap.language),
+          let word = current.keyMap.render(strokes), !exceptions.contains(word) else {
       held.reset()
       return
     }
+    let typed = held.typed(in: current.keyMap.id) + word
     let decision = held.resolve(
       Detector.decide(
         strokes: strokes,
@@ -36,22 +56,70 @@ final class Corrector {
         alternative: alternative.keyMap,
         lexicon: lexicon
       ),
-      strokeCount: strokes.count,
+      typed: word,
       currentLayoutID: current.keyMap.id
     )
     guard case let .replace(replacement, deleteCount, _) = decision, !IsSecureEventInputEnabled() else { return }
     // Checked last, since the dictionaries take time. When the next word is already being
     // typed, this one waits for it; any other input resets the held words.
-    guard isCaretInPlace() else {
-      _ = held.resolve(.hold(replacement: replacement), strokeCount: deleteCount, currentLayoutID: current.keyMap.id)
+    guard caret.isInPlace() else {
+      _ = held.resolve(.hold(replacement: replacement), typed: typed, currentLayoutID: current.keyMap.id)
       return
     }
     // The Space that ended the word is already in the text: delete it too and type it again.
     Typist.retype(deleteCount: deleteCount + 1, text: replacement + " ")
     InputSources.select(alternative)
     correctionCount += 1
-    if settings.recordsWords { history.record(replacement) }
+    let isRecorded = settings.recordsWords
+    if isRecorded { history.record(replacement) }
     onCorrection?()
+    let fix = LastFix(typed: typed, replacement: replacement, word: word, layoutID: alternative.keyMap.id)
+    offerUndo(fix, previous: current, target: alternative, isRecorded: isRecorded, caret: caret)
+  }
+
+  private func offerUndo(
+    _ fix: LastFix, previous: InputSources.Layout, target: InputSources.Layout,
+    isRecorded: Bool, caret: KeyboardMonitor.Caret
+  ) {
+    guard let keyCode = InputSources.undoKeyCode(in: target), undoKey.take(keyCode: keyCode) else { return }
+    undo = Undo(fix: fix, previous: previous, isRecorded: isRecorded, keyCode: keyCode, caret: caret)
+    onUndoKeyChange?(keyCode)
+    let timer = Timer(timeInterval: TimeInterval(LastFix.lifetime.components.seconds), repeats: false) { [weak self] _ in self?.forgetUndo() }
+    // Also while a menu is open.
+    RunLoop.main.add(timer, forMode: .common)
+    undoTimer = timer
+  }
+
+  /// Gives Cmd-Z back to the other apps.
+  func forgetUndo() {
+    guard undo != nil else { return }
+    undo = nil
+    undoTimer?.invalidate()
+    undoKey.release()
+    onUndoKeyChange?(nil)
+  }
+
+  private func undoPressed() {
+    guard let undo else { return }
+    let canUndo = settings.isEnabled && undo.fix.canUndo(
+      age: ContinuousClock.now - undo.time,
+      isCaretInPlace: undo.caret.isAfterFix(),
+      layoutID: InputSources.currentID(),
+      isSecureInput: IsSecureEventInputEnabled()
+    )
+    forgetUndo()
+    guard canUndo else {
+      // Too late for this fix: the shortcut belongs to the app in front.
+      Typist.press(undo.keyCode, flags: .maskCommand)
+      return
+    }
+    Typist.retype(deleteCount: undo.fix.replacement.count + 1, text: undo.fix.typed + " ")
+    InputSources.select(undo.previous)
+    held.reset()
+    correctionCount -= 1
+    if undo.isRecorded { history.removeLast(undo.fix.replacement) }
+    exceptions.add(undo.fix.word)
+    onUndo?()
   }
 
   /// The caret may have moved, so the held words are no longer right before it.
@@ -74,10 +142,14 @@ enum Typist {
     }
   }
 
-  private static func post(source: CGEventSource?, keyCode: CGKeyCode, text: String?) {
+  static func press(_ keyCode: CGKeyCode, flags: CGEventFlags) {
+    post(source: CGEventSource(stateID: .privateState), keyCode: keyCode, text: nil, flags: flags)
+  }
+
+  private static func post(source: CGEventSource?, keyCode: CGKeyCode, text: String?, flags: CGEventFlags = []) {
     for keyDown in [true, false] {
       guard let event = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: keyDown) else { continue }
-      event.flags = []
+      event.flags = flags
       event.setIntegerValueField(.eventSourceUserData, value: syntheticEventMarker)
       if let text {
         let units = Array(text.utf16)

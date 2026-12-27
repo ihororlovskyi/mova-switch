@@ -5,11 +5,13 @@ import MovaSwitchCore
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   private let settings = Settings()
   private let history = CorrectionHistory(file: CorrectionHistory.defaultFile)
+  private let exceptions = Exceptions(file: Exceptions.defaultFile)
   private let version = AppVersion(info: Bundle.main.infoDictionary ?? [:])
-  private lazy var corrector = Corrector(settings: settings, history: history)
+  private lazy var corrector = Corrector(settings: settings, history: history, exceptions: exceptions)
   private lazy var monitor = KeyboardMonitor(
-    onWord: { [weak self] in self?.corrector.wordFinished($0, isCaretInPlace: $1) },
-    onInterruption: { [weak self] in self?.corrector.typingInterrupted() }
+    onWord: { [weak self] in self?.corrector.wordFinished($0, caret: $1) },
+    onInterruption: { [weak self] in self?.corrector.typingInterrupted() },
+    onInput: { [weak self] in self?.corrector.forgetUndo() }
   )
   private var statusItem: NSStatusItem?
   private lazy var statusMenu = StatusMenu(actions: MenuActions(
@@ -46,6 +48,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     item.menu = statusMenu.menu
     statusItem = item
     corrector.onCorrection = { [weak self] in self?.refresh() }
+    corrector.onUndo = { [weak self] in
+      self?.refresh()
+      if self?.settingsWindow?.isVisible == true { self?.refreshSettings() }
+    }
+    corrector.onUndoKeyChange = { [weak self] in self?.monitor.setUndoKeyCode($0) }
     connectSettings()
     startMonitorIfPossible()
     // Permission may be granted while the app runs; retry until the tap exists.
@@ -118,6 +125,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
       self?.settingsModel.loginNote = note
     }
     settingsModel.clearHistory = { [weak self] in self?.confirmClearHistory() }
+    settingsModel.removeExceptions = { [weak self] in
+      guard let self else { return }
+      if !exceptions.remove($0) { reportExceptionsNotSaved() }
+      refreshSettings()
+    }
+    settingsModel.clearExceptions = { [weak self] in self?.confirmClearExceptions() }
     settingsModel.openPrivacySettings = { [weak self] in self?.requestPermissions() }
   }
 
@@ -128,6 +141,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     settingsModel.recordsWords = settings.recordsWords
     // While recording is on, a fix may add words at any moment: keep the button usable.
     settingsModel.hasHistory = settings.recordsWords || !history.isEmpty
+    settingsModel.exceptions = exceptions.words
+    settingsModel.hasExceptions = !exceptions.isEmpty
     settingsModel.canListen = Permissions.canListen
     settingsModel.canPost = Permissions.canPost
   }
@@ -148,9 +163,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
 
   private func reportHistoryNotCleared() {
+    report(
+      "The recorded words were not cleared",
+      "macOS did not let MovaSwitch remove \(history.file.path). Delete the file by hand."
+    )
+  }
+
+  private func reportExceptionsNotSaved() {
+    report("The exceptions were not saved", "macOS did not let MovaSwitch change \(exceptions.file.path).")
+  }
+
+  private func report(_ message: String, _ details: String) {
     let alert = NSAlert()
-    alert.messageText = "The recorded words were not cleared"
-    alert.informativeText = "macOS did not let MovaSwitch remove \(history.file.path). Delete the file by hand."
+    alert.messageText = message
+    alert.informativeText = details
     // After the confirmation sheet has closed.
     DispatchQueue.main.async { [weak self] in
       guard let window = self?.settingsWindow else { return }
@@ -159,18 +185,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
   }
 
   private func confirmClearHistory() {
+    confirm(
+      "Clear the recorded words?", "This cannot be undone. The correction count stays.", button: "Clear History"
+    ) { [weak self] in
+      guard let self else { return }
+      if !history.clear() { reportHistoryNotCleared() }
+    }
+  }
+
+  private func confirmClearExceptions() {
+    confirm(
+      "Clear the exceptions?", "This cannot be undone. MovaSwitch will fix these words again.",
+      button: "Clear Exceptions"
+    ) { [weak self] in
+      guard let self else { return }
+      if !exceptions.clear() { reportExceptionsNotSaved() }
+    }
+  }
+
+  private func confirm(_ message: String, _ details: String, button: String, action: @escaping () -> Void) {
     guard let window = settingsWindow, window.attachedSheet == nil else { return }
     let alert = NSAlert()
-    alert.messageText = "Clear the recorded words?"
-    alert.informativeText = "This cannot be undone. The correction count stays."
-    alert.addButton(withTitle: "Clear History")
+    alert.messageText = message
+    alert.informativeText = details
+    alert.addButton(withTitle: button)
     alert.addButton(withTitle: "Cancel")
     // A sheet, so the menu and typing fixes keep working.
     alert.beginSheetModal(for: window) { [weak self] response in
       guard response == .alertFirstButtonReturn else { return }
-      guard let self else { return }
-      if !history.clear() { reportHistoryNotCleared() }
-      refreshSettings()
+      action()
+      self?.refreshSettings()
     }
   }
 }

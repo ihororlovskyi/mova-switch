@@ -94,6 +94,8 @@ struct SnapshotTests {
         model.canPost = granted
         model.recordsWords = !granted
         model.hasHistory = !granted
+        model.exceptions = granted ? [] : ["ghbdsn", "wt", "руддщ"]
+        model.hasExceptions = !granted
         let window = SettingsWindow.make(model: model)
         try await snapshot(window, "settings-\(granted ? "default" : "not-allowed")-\(mode)", appearance)
       }

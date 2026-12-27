@@ -5,7 +5,7 @@ English <-> Ukrainian. Type `ghbdsn` with the English layout on and press Space:
 MovaSwitch replaces it with `привіт` and switches the input source to Ukrainian.
 Type `руддщ` in Ukrainian and you get `hello`.
 
-Status: prototype 0.0.2. Apple Silicon, macOS 14 or later.
+Status: prototype 0.0.3. Apple Silicon, macOS 14 or later.
 
 ## How it works
 
@@ -36,13 +36,25 @@ Status: prototype 0.0.2. Apple Silicon, macOS 14 or later.
    on the Mac; the menu names the missing one. macOS downloads the dictionary after
    the language is added in System Settings > Keyboard > Text Input > Edit > Spelling.
 
+## Undo a fix
+
+Press Cmd-Z right after a fix: the text comes back as you typed it, with the layout, and the
+word that caused the fix becomes an exception, so it is not fixed again. When several words
+were fixed together, all of them come back and only the last one becomes an exception. Case
+and the punctuation around the word do not matter.
+
+This works until the next key press, click, app or layout change, for 10 seconds at most.
+Only then does MovaSwitch take Cmd-Z; at any other time the shortcut goes to the app in front.
+**Settings… > Exceptions** lists the words and removes them.
+
 ## Menu bar and windows
 
 The menu bar icon is an A / Ї switch with the number of fixes since launch in its corner
 (`99+` from 100). The menu shows the exact number, the Enabled toggle and the state of
 both permissions, and opens:
 
-1. **Settings…** - Launch at Login, Enabled, the correction history and the permissions.
+1. **Settings…** - Launch at Login, Enabled, the correction history, the
+   exceptions and the permissions.
 2. **Check for Updates…** - compares this copy with the latest GitHub release.
 3. **About MovaSwitch** - version, commit, release date and links.
 
@@ -50,7 +62,12 @@ both permissions, and opens:
 
 MovaSwitch sees every key press, so it is built to forget them: the current word
 lives only in memory until the next Space (a short ambiguous word until the word
-after it is judged), and typed text is not logged.
+after it is judged, a fixed one for up to 10 seconds so it can be undone), and typed text is
+not logged.
+
+A word whose fix you undid is saved as typed, without a time, in `exceptions.txt` in the
+folder below (readable by your user only) until you remove it in Settings. This is the only
+typed text saved by default.
 
 **Record corrected words** in Settings is off by default. When you switch it on, the
 corrected text of each fix and its time are saved on this Mac only, in
@@ -94,8 +111,8 @@ brew uninstall --cask mova-switch
 ```
 
 The settings stay in `~/Library/Preferences/com.ihororlovskyi.mova-switch.plist` and the
-recorded words, if any, in the folder named in [Privacy](#privacy): delete them by hand,
-or use **Clear History…** before you uninstall.
+recorded words and exceptions, if any, in the folder named in [Privacy](#privacy): delete them
+by hand, or use **Clear History…** and **Clear Exceptions…** before you uninstall.
 
 </details>
 
@@ -128,7 +145,7 @@ It pulls the current branch and reinstalls the app only when the build has chang
 ./install.sh uninstall
 ```
 
-This also removes the settings, the recorded words and the permissions.
+This also removes the settings, the recorded words, the exceptions and the permissions.
 
 </details>
 
@@ -137,7 +154,7 @@ This also removes the settings, the recorded words and the permissions.
 Requires Xcode 16 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 
 ```sh
-scripts/test.sh        # unit tests of the detector, updates, history and views
+scripts/test.sh        # unit tests of the detector, updates, history, exceptions and views
 scripts/build-app.sh   # ad-hoc signed build/MovaSwitch.app
 scripts/build-rc.sh 1  # release candidate of a clean commit in build/rc/
 ```
@@ -169,8 +186,8 @@ tccutil reset Accessibility com.ihororlovskyi.mova-switch
 
 1. Only the first enabled English and the first enabled Ukrainian layout are
    used as a pair.
-2. Correction happens on Space only. There is no undo shortcut yet: use the
-   app's own Undo or retype.
+2. Correction happens on Space only. Once you type on, Cmd-Z no longer undoes the fix:
+   use the app's own Undo or retype.
 3. A word that is valid in both languages stays as typed unless it is on the
    built-in list of short words. A single letter with no wrong-layout word right
    after it stays too.
