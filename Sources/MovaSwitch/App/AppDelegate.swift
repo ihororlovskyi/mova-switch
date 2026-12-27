@@ -56,7 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     corrector.onUndoKeyChange = { [weak self] in self?.monitor.setUndoKeyCode($0) }
     // Delivered at once: this app is never the active one, and other delivery waits for that.
     DistributedNotificationCenter.default().addObserver(
-      self, selector: #selector(refreshIcon), name: InputSources.didChange, object: nil,
+      self, selector: #selector(layoutChanged), name: InputSources.didChange, object: nil,
       suspensionBehavior: .deliverImmediately
     )
     connectSettings()
@@ -85,7 +85,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     if settingsWindow?.isVisible == true { refreshSettings() }
   }
 
-  @objc private func refreshIcon() {
+  @objc private func layoutChanged() {
+    corrector.layoutChanged()
+    refreshIcon()
+  }
+
+  private func refreshIcon() {
     let count = corrector.correctionCount
     let active = InputSources.current()?.keyMap.language
     statusItem?.button?.image = StatusIcon.image(count: count, active: active, isEnabled: settings.isEnabled)
@@ -172,6 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     settingsModel.hasHistory = settings.recordsWords || !history.isEmpty
     settingsModel.exceptions = exceptions.words
     settingsModel.hasExceptions = !exceptions.isEmpty
+    settingsModel.areExceptionsSaved = exceptions.isSaved
     settingsModel.canListen = Permissions.canListen
     settingsModel.canPost = Permissions.canPost
   }

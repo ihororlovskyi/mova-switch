@@ -84,13 +84,50 @@ struct UndoTests {
     let folder = temporaryFolder()
     defer { try? FileManager.default.removeItem(at: folder) }
     let history = CorrectionHistory(file: folder.appendingPathComponent("corrections.jsonl"))
-    history.record("перше")
-    history.record("друге")
-    history.removeLast("перше")
+    let first = history.record("перше")
+    let second = history.record("друге")
+    history.removeLast(first)
     #expect(history.entries().map(\.text) == ["перше", "друге"])
-    history.removeLast("друге")
+    history.removeLast(second)
     #expect(history.entries().map(\.text) == ["перше"])
-    history.removeLast("перше")
+    history.removeLast(first)
     #expect(history.isEmpty)
+  }
+
+  @Test func undoOfAFixThatWasNotRecordedKeepsTheSameWord() throws {
+    let folder = temporaryFolder()
+    let files = FileManager.default
+    defer { try? files.removeItem(at: folder) }
+    let history = CorrectionHistory(file: folder.appendingPathComponent("corrections.jsonl"))
+    history.record("слово", date: Date(timeIntervalSince1970: 1_000))
+    #expect(history.entries().count == 1)
+    try files.setAttributes([.posixPermissions: 0o000], ofItemAtPath: history.file.path)
+    let lost = history.record("слово", date: Date(timeIntervalSince1970: 2_000))
+    #expect(!history.isEmpty)
+    try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: history.file.path)
+    history.removeLast(lost)
+    #expect(history.entries().map(\.date) == [Date(timeIntervalSince1970: 1_000)])
+  }
+
+  @Test func aFailedSaveIsKnownAndRemovesNothing() throws {
+    let folder = temporaryFolder()
+    let files = FileManager.default
+    let exceptions = Exceptions(file: folder.appendingPathComponent("exceptions.txt"))
+    exceptions.add("ghbdsn")
+    #expect(exceptions.isSaved)
+    // No new file can be made in the folder.
+    try files.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
+    defer {
+      try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+      try? files.removeItem(at: folder)
+    }
+    exceptions.add("руддщ")
+    #expect(!exceptions.isSaved)
+    #expect(!exceptions.remove(["ghbdsn"]))
+    #expect(exceptions.words == ["ghbdsn", "руддщ"])
+    try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+    #expect(exceptions.remove(["ghbdsn"]))
+    #expect(exceptions.isSaved)
+    #expect(Exceptions(file: exceptions.file).words == ["руддщ"])
   }
 }

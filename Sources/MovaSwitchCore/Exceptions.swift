@@ -7,6 +7,8 @@ public final class Exceptions {
   /// A file that cannot be read is left as it is, never written over.
   private var isReadable: Bool
   private var stored: Set<String>
+  /// False while the newest words are only in memory.
+  public private(set) var isSaved = true
 
   public init(file: URL) {
     storage = PrivateFile(url: file)
@@ -30,13 +32,19 @@ public final class Exceptions {
 
   public func add(_ typed: String) {
     stored.insert(Self.key(typed))
-    save()
+    isSaved = save()
   }
 
-  /// False when the change could not be saved.
+  /// False when the change could not be saved; the words then stay.
   public func remove(_ words: Set<String>) -> Bool {
+    let previous = stored
     stored.subtract(words)
-    return save()
+    guard save() else {
+      stored = previous
+      return false
+    }
+    isSaved = true
+    return true
   }
 
   /// False when the file could not be removed.
@@ -44,10 +52,10 @@ public final class Exceptions {
     guard storage.remove() else { return false }
     stored = []
     isReadable = true
+    isSaved = true
     return true
   }
 
-  @discardableResult
   private func save() -> Bool {
     guard isReadable else { return false }
     if stored.isEmpty { return storage.remove() }

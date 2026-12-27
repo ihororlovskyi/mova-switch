@@ -71,8 +71,8 @@ lives only in memory until the next Space (a short ambiguous word until the word
 after it is judged, a fixed one for up to 10 seconds so it can be undone), and typed text is
 not logged.
 
-A word whose fix you undid is saved as typed, without a time, in `exceptions.txt` in the
-folder below (readable by your user only) until you remove it in Settings. This is the only
+A word whose fix you undid is saved in lower case, without the punctuation around it
+or a time, in `exceptions.txt` in the folder below (readable by your user only) until you remove it in Settings. This is the only
 typed text saved by default.
 
 **Record corrected words** in Settings is off by default. When you switch it on, the

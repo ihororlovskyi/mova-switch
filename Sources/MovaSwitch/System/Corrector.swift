@@ -20,14 +20,13 @@ final class Corrector {
   private struct Undo {
     let fix: LastFix
     let previous: InputSources.Layout
-    let isRecorded: Bool
-    let keyCode: UInt16
+    let record: CorrectionHistory.Entry?
     let caret: KeyboardMonitor.Caret
     let time = ContinuousClock.now
   }
   private var undo: Undo?
   private var undoTimer: Timer?
-  private lazy var undoKey = UndoKey { [weak self] in self?.undoPressed() }
+  private lazy var undoKey = UndoKey { [weak self] in self?.undoPressed($0) }
 
   init(settings: Settings, history: CorrectionHistory, exceptions: Exceptions) {
     self.settings = settings
@@ -70,19 +69,18 @@ final class Corrector {
     Typist.retype(deleteCount: deleteCount + 1, text: replacement + " ")
     InputSources.select(alternative)
     correctionCount += 1
-    let isRecorded = settings.recordsWords
-    if isRecorded { history.record(replacement) }
+    let record = settings.recordsWords ? history.record(replacement) : nil
     onCorrection?()
     let fix = LastFix(typed: typed, replacement: replacement, word: word, layoutID: alternative.keyMap.id)
-    offerUndo(fix, previous: current, target: alternative, isRecorded: isRecorded, caret: caret)
+    offerUndo(fix, previous: current, target: alternative, record: record, caret: caret)
   }
 
   private func offerUndo(
     _ fix: LastFix, previous: InputSources.Layout, target: InputSources.Layout,
-    isRecorded: Bool, caret: KeyboardMonitor.Caret
+    record: CorrectionHistory.Entry?, caret: KeyboardMonitor.Caret
   ) {
     guard let keyCode = InputSources.undoKeyCode(in: target), undoKey.take(keyCode: keyCode) else { return }
-    undo = Undo(fix: fix, previous: previous, isRecorded: isRecorded, keyCode: keyCode, caret: caret)
+    undo = Undo(fix: fix, previous: previous, record: record, caret: caret)
     onUndoKeyChange?(keyCode)
     let timer = Timer(timeInterval: TimeInterval(LastFix.lifetime.components.seconds), repeats: false) { [weak self] _ in self?.forgetUndo() }
     // Also while a menu is open.
@@ -99,8 +97,17 @@ final class Corrector {
     onUndoKeyChange?(nil)
   }
 
-  private func undoPressed() {
-    guard let undo else { return }
+  /// The fix itself switches the layout too; any other layout ends the undo.
+  func layoutChanged() {
+    if let undo, InputSources.currentID() != undo.fix.layoutID { forgetUndo() }
+  }
+
+  private func undoPressed(_ keyCode: UInt16) {
+    guard let undo else {
+      // Taken just before the undo ended: the shortcut belongs to the app in front.
+      Typist.press(keyCode, flags: .maskCommand)
+      return
+    }
     let canUndo = settings.isEnabled && undo.fix.canUndo(
       age: ContinuousClock.now - undo.time,
       isCaretInPlace: undo.caret.isAfterFix(),
@@ -109,15 +116,14 @@ final class Corrector {
     )
     forgetUndo()
     guard canUndo else {
-      // Too late for this fix: the shortcut belongs to the app in front.
-      Typist.press(undo.keyCode, flags: .maskCommand)
+      Typist.press(keyCode, flags: .maskCommand)
       return
     }
     Typist.retype(deleteCount: undo.fix.replacement.count + 1, text: undo.fix.typed + " ")
     InputSources.select(undo.previous)
     held.reset()
     correctionCount -= 1
-    if undo.isRecorded { history.removeLast(undo.fix.replacement) }
+    if let record = undo.record { history.removeLast(record) }
     exceptions.add(undo.fix.word)
     onUndo?()
   }

@@ -37,22 +37,27 @@ public final class CorrectionHistory: @unchecked Sendable {
     }
   }
 
-  public func record(_ text: String, date: Date = Date()) {
+  /// The entry is as it is stored, whether or not the write succeeds.
+  @discardableResult
+  public func record(_ text: String, date: Date = Date()) -> Entry {
+    // The file keeps whole seconds.
+    let entry = Entry(date: Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down)), text: text)
     queue.async { [self] in
       let encoder = JSONEncoder()
       encoder.dateEncodingStrategy = .iso8601
       // A history that cannot be read is left as it is, never written over.
-      guard var lines = lines(), let line = try? encoder.encode(Entry(date: date, text: text)) else { return }
+      guard var lines = lines(), let line = try? encoder.encode(entry) else { return }
       lines.append(line)
       write(lines.suffix(Self.limit))
     }
+    return entry
   }
 
-  /// Drops the newest entry when it is this text: its fix was undone.
-  public func removeLast(_ text: String) {
+  /// Drops the newest entry when it is this one: its fix was undone.
+  public func removeLast(_ entry: Entry) {
     queue.async { [self] in
       guard var lines = lines(), let last = lines.last,
-            let entry = try? Self.decoder.decode(Entry.self, from: last), entry.text == text else { return }
+            (try? Self.decoder.decode(Entry.self, from: last)) == entry else { return }
       lines.removeLast()
       if lines.isEmpty { _ = storage.remove() } else { write(lines[...]) }
     }

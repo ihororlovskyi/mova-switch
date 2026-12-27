@@ -13,6 +13,7 @@ final class SettingsModel: ObservableObject {
   @Published var exceptions: [String] = []
   /// Also true for a file that could not be read.
   @Published var hasExceptions = false
+  @Published var areExceptionsSaved = true
   @Published var canListen = false
   @Published var canPost = false
 
@@ -55,7 +56,10 @@ struct SettingsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
       }
       Section("Exceptions") {
-        caption("Press ⌘Z right after a fix to undo it. The word is saved here as typed and is not fixed again.")
+        caption("Press ⌘Z right after a fix to undo it. The word is saved here and is not fixed again.")
+        if !model.areExceptionsSaved {
+          caption("macOS did not let MovaSwitch save the newest exceptions. They work until it quits.")
+        }
         if !model.exceptions.isEmpty {
           List(model.exceptions, id: \.self, selection: $selection) { Text($0) }
             .listStyle(.bordered)

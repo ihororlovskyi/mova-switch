@@ -65,7 +65,8 @@ final class KeyboardMonitor {
   /// digits, punctuation keys that carry х ї ж є б ю ґ ʼ in Ukrainian).
   private static let wordKeys = Set<UInt16>((0...50).filter { ![36, 48, 49].contains($0) }.map(UInt16.init))
 
-  /// `onInput` reports every key press, click and app change except the undo key.
+  /// `onInput` reports every key press, click and app change except the undo key, and that some
+  /// may have been missed.
   init(onWord: @escaping WordHandler, onInterruption: @escaping () -> Void, onInput: @escaping () -> Void) {
     self.onWord = onWord
     self.onInterruption = onInterruption
@@ -185,6 +186,7 @@ final class KeyboardMonitor {
       let isLate = now - lastCheck > .milliseconds(500)
       lastCheck = now
       guard isIdle || isLate || IsSecureEventInputEnabled() else { return }
+      onInput()
       if buffer.isEmpty, !buffer.isBroken { interrupt() } else { breakWord() }
       if isIdle {
         timer.invalidate()
