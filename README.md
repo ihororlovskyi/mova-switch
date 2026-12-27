@@ -161,6 +161,11 @@ scripts/build-app.sh   # ad-hoc signed build/MovaSwitch.app
 scripts/build-rc.sh 1  # release candidate of a clean commit in build/rc/
 ```
 
+Candidates are signed with the maintainer's own certificate, so that macOS keeps the
+permissions from one candidate to the next. To build one yourself, set
+`MOVASWITCH_SIGN_IDENTITY` to your code signing certificate, or to `-` for an ad-hoc
+signature. The same variable works for `build-app.sh` and `install.sh`.
+
 ## Permissions
 
 MovaSwitch needs two permissions in System Settings > Privacy & Security:
@@ -173,9 +178,9 @@ next one, click the A / Ї icon in the menu bar and choose **Open Privacy Settin
 MovaSwitch on in both lists, then quit and reopen it. The menu and Settings show the
 state of each permission.
 
-The build is ad-hoc signed, so macOS ties the permission to this exact build.
-`install.sh` resets the permissions when it installs a changed build, so allow the app
-again after an update. After a Homebrew update, or for a build you opened by hand, remove MovaSwitch from both
+Releases are ad-hoc signed, so macOS ties the permission to this exact build.
+`install.sh` resets the permissions when it installs a build with another signature, so
+allow the app again after an update. After a Homebrew update, or for a build you opened by hand, remove MovaSwitch from both
 lists with the minus button and add it again, or reset it:
 
 ```sh

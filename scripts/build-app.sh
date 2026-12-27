@@ -1,5 +1,6 @@
 #!/bin/sh
-# Builds an ad-hoc signed Release app into build/MovaSwitch.app, or into the path given.
+# Builds a Release app into build/MovaSwitch.app, or into the path given.
+# Signed ad-hoc, or with the certificate in MOVASWITCH_SIGN_IDENTITY.
 # MOVASWITCH_PRERELEASE (rc1) marks a release candidate; MOVASWITCH_SOURCE_DIR records the
 # clone install.sh builds from, and build-release.sh sets MOVASWITCH_PUBLISHED, so the app
 # can suggest the matching update command.
@@ -45,5 +46,5 @@ fi
 if [ -n "${MOVASWITCH_SOURCE_DIR:-}" ]; then
   stamp AppSourceDirectory "$MOVASWITCH_SOURCE_DIR"
 fi
-codesign --force --deep --sign - "$OUTPUT"
+codesign --force --deep --sign "${MOVASWITCH_SIGN_IDENTITY:--}" "$OUTPUT"
 echo "$OUTPUT"

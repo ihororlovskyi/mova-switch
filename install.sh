@@ -18,6 +18,11 @@ code_hash() {
   codesign -dvvv "$1" 2>&1 | sed -n 's/^CDHash=//p'
 }
 
+# The code requirement macOS stores with a permission.
+requirement() {
+  codesign -dr - "$1" 2>/dev/null | sed -n 's/^.*designated => //p'
+}
+
 # Stops when the path holds another app with the same name.
 check_owner() {
   if [ -e "$APP" ] && [ "$(plutil -extract CFBundleIdentifier raw "$APP/Contents/Info.plist" 2>/dev/null)" != "$BUNDLE_ID" ]; then
@@ -68,14 +73,22 @@ install_app() {
   ditto "$BUILD" "$STAGING/$NAME.app"
   check_owner
   pkill -x "$NAME" 2>/dev/null || true
+  REQUIREMENT=
   if [ -e "$APP" ]; then
+    REQUIREMENT=$(requirement "$APP")
     mv "$APP" "$STAGING/previous.app"
   fi
   mv "$STAGING/$NAME.app" "$APP"
-  # A new build has a new ad-hoc signature, so the old permissions no longer apply.
-  reset_permissions
+  # The permissions apply only while the new build meets the requirement of the old one.
+  # An ad-hoc signature is new in every build, so there the old permissions are of no use.
+  if [ -n "$REQUIREMENT" ] && codesign --verify -R="$REQUIREMENT" "$APP" 2>/dev/null; then
+    NEXT="Its permissions stay."
+  else
+    reset_permissions
+    NEXT="Allow it in System Settings > Privacy & Security > Input Monitoring and Accessibility, then reopen it."
+  fi
   open "$APP"
-  echo "Installed $NAME. Allow it in System Settings > Privacy & Security > Input Monitoring and Accessibility, then reopen it."
+  echo "Installed $NAME. $NEXT"
 }
 
 case "${1:-install}" in

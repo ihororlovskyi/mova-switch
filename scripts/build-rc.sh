@@ -1,5 +1,7 @@
 #!/bin/sh
 # Builds a local release candidate of a clean commit into build/rc/MovaSwitch.app. No install.
+# Candidates are signed with one certificate, so that macOS keeps the permissions between them.
+# MOVASWITCH_SIGN_IDENTITY takes another one, or - for an ad-hoc signature.
 set -e
 
 NUMBER="${1:?usage: build-rc.sh <number>}"
@@ -17,6 +19,18 @@ if [ -n "$(git -C "$PROJECT_ROOT" status --porcelain)" ]; then
   exit 1
 fi
 
+# Ihor Orlovskyi Apps, self-signed: only its owner has the key.
+IDENTITY=${MOVASWITCH_SIGN_IDENTITY:-6F1E8FF369386FA1119416700E2D41F0DDA487DF}
+if [ "$IDENTITY" != - ]; then
+  case "$(security find-identity -p codesigning)" in
+    *"$IDENTITY"*) ;;
+    *)
+      echo "No certificate $IDENTITY in the keychain. Set MOVASWITCH_SIGN_IDENTITY to yours, or to - for an ad-hoc signature." >&2
+      exit 1
+      ;;
+  esac
+fi
+
 # Compiled from a private copy of the commit, so edits made meanwhile cannot get in.
 COMMIT=$(git -C "$PROJECT_ROOT" rev-parse HEAD)
 WORK=$(mktemp -d)
@@ -26,5 +40,5 @@ git clone --quiet --no-checkout "$PROJECT_ROOT" "$WORK/source"
 git -C "$WORK/source" checkout --quiet --detach "$COMMIT"
 
 unset MOVASWITCH_SOURCE_DIR MOVASWITCH_PUBLISHED
-MOVASWITCH_PRERELEASE="rc$NUMBER" "$WORK/source/scripts/build-app.sh" "$APP"
+MOVASWITCH_SIGN_IDENTITY="$IDENTITY" MOVASWITCH_PRERELEASE="rc$NUMBER" "$WORK/source/scripts/build-app.sh" "$APP"
 codesign --verify --deep --strict "$APP"
