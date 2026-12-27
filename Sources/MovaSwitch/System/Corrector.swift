@@ -105,7 +105,8 @@ final class Corrector {
   }
 
   /// Every change of the layout ends the undo, except the switch of the fix itself, which macOS
-  /// announces within a few dozen milliseconds, sometimes twice.
+  /// announces within a few dozen milliseconds, sometimes twice. A switch by the user in that time
+  /// ends it too: the event tap sees the key or the click.
   func layoutChanged() {
     guard let undo else { return }
     let isOwnSwitch = ContinuousClock.now - undo.time < .milliseconds(500)

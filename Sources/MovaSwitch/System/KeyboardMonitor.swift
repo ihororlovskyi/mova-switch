@@ -55,6 +55,8 @@ final class KeyboardMonitor {
 
   private static let space: UInt16 = 49
   private static let delete: UInt16 = 51
+  /// Caps Lock and Fn (Globe) can switch the layout without a key press of their own.
+  private static let layoutKeys: Set<UInt16> = [57, 63]
   /// Input handled later than this may belong to an app that is no longer active.
   private static let maxDelay = Duration.milliseconds(300)
   /// A word or held words left alone for longer are forgotten.
@@ -95,6 +97,7 @@ final class KeyboardMonitor {
       return
     }
     let mask = (1 << CGEventType.keyDown.rawValue)
+      | (1 << CGEventType.flagsChanged.rawValue)
       | (1 << CGEventType.leftMouseDown.rawValue)
       | (1 << CGEventType.rightMouseDown.rawValue)
       | (1 << CGEventType.otherMouseDown.rawValue)
@@ -135,6 +138,7 @@ final class KeyboardMonitor {
   private func receive(_ type: CGEventType, _ event: CGEvent) {
     if event.getIntegerValueField(.eventSourceUserData) == syntheticEventMarker { return }
     let keyCode = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
+    if type == .flagsChanged, !Self.layoutKeys.contains(keyCode) { return }
     let isCommandOnly = event.flags.intersection(
       [.maskCommand, .maskShift, .maskControl, .maskAlternate]
     ) == .maskCommand

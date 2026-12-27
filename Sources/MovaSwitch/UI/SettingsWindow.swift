@@ -10,6 +10,7 @@ final class SettingsModel: ObservableObject {
   @Published var showsInDock = false
   @Published var recordsWords = false
   @Published var hasHistory = false
+  @Published var historyHasUndoneEntry = false
   @Published var exceptions: [String] = []
   /// Also true for a file that could not be read.
   @Published var hasExceptions = false
@@ -48,6 +49,10 @@ struct SettingsView: View {
             .toggleStyle(.checkbox)
           caption("Stored only on this Mac. May contain anything you type.")
             .padding(.leading, 20)
+          if model.historyHasUndoneEntry {
+            caption("macOS did not let MovaSwitch remove an undone fix from the history. Clear it to remove the word.")
+              .padding(.leading, 20)
+          }
           HStack {
             Spacer()
             Button("Clear History…") { model.clearHistory() }

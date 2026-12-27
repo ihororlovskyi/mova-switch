@@ -175,6 +175,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     settingsModel.recordsWords = settings.recordsWords
     // While recording is on, a fix may add words at any moment: keep the button usable.
     settingsModel.hasHistory = settings.recordsWords || !history.isEmpty
+    settingsModel.historyHasUndoneEntry = history.hasUndoneEntry
     settingsModel.exceptions = exceptions.words
     settingsModel.hasExceptions = !exceptions.isEmpty
     settingsModel.areExceptionsSaved = exceptions.isSaved

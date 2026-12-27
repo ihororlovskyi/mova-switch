@@ -72,14 +72,17 @@ after it is judged, a fixed one for up to 10 seconds so it can be undone), and t
 not logged.
 
 A word whose fix you undid is saved in lower case, without the punctuation around it
-or a time, in `exceptions.txt` in the folder below (readable by your user only) until you remove it in Settings. This is the only
-typed text saved by default.
+or a time, in `exceptions.txt` in the folder below (readable by your user only) until you
+remove it in Settings. This is the only typed text saved by default.
 
 **Record corrected words** in Settings is off by default. When you switch it on, the
 corrected text of each fix and its time are saved on this Mac only, in
 `~/Library/Application Support/com.ihororlovskyi.mova-switch/corrections.jsonl`
 (readable by your user, the last 1000 fixes). It may contain anything you type.
 **Clear History…** deletes the file.
+
+A write that was cut off can leave a second copy of either file beside it, with `.new` at the
+end of its name. **Clear History…** and **Clear Exceptions…** delete that copy too.
 
 The only network request is the update check: it asks GitHub for the latest release
 when you choose **Check for Updates…** or click **Check for Updates** in its window.

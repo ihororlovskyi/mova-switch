@@ -19,6 +19,7 @@ public final class CorrectionHistory: @unchecked Sendable {
   private var lastNumber = 0
   /// The last line written since launch. Only used on the queue.
   private var newest: (number: Int, line: Data)?
+  private var keepsUndone = false
 
   public init(file: URL) {
     storage = PrivateFile(url: file)
@@ -57,12 +58,30 @@ public final class CorrectionHistory: @unchecked Sendable {
     return number
   }
 
+  /// True when the entry of an undone fix could not be dropped. Waits for pending writes.
+  public var hasUndoneEntry: Bool {
+    queue.sync { keepsUndone }
+  }
+
   /// Drops the last entry of the file when it is this one: its fix was undone.
   public func removeLast(_ number: Int) {
     queue.async { [self] in
-      guard let newest, newest.number == number, var lines = lines(), lines.last == newest.line else { return }
+      guard let newest, newest.number == number else { return }
+      guard var lines = lines() else {
+        keepsUndone = true
+        return
+      }
+      // Lines added by someone else stay, and so does what is before them.
+      guard lines.last == newest.line else {
+        if lines.contains(newest.line) { keepsUndone = true }
+        return
+      }
       lines.removeLast()
-      if lines.isEmpty ? storage.remove() : write(lines[...]) { self.newest = nil }
+      if lines.isEmpty ? storage.remove() : write(lines[...]) {
+        self.newest = nil
+      } else {
+        keepsUndone = true
+      }
     }
   }
 
@@ -71,7 +90,9 @@ public final class CorrectionHistory: @unchecked Sendable {
   public func clear() -> Bool {
     queue.sync {
       newest = nil
-      return storage.remove()
+      guard storage.remove() else { return false }
+      keepsUndone = false
+      return true
     }
   }
 

@@ -128,6 +128,31 @@ struct UndoTests {
     try handle.close()
     history.removeLast(number)
     #expect(history.entries().map(\.text) == ["перше", "друге"])
+    #expect(history.hasUndoneEntry)
+  }
+
+  @Test func anUndoneEntryThatStaysIsKnown() throws {
+    let folder = temporaryFolder()
+    let files = FileManager.default
+    let history = CorrectionHistory(file: folder.appendingPathComponent("corrections.jsonl"))
+    history.removeLast(history.record("перше"))
+    #expect(!history.hasUndoneEntry)
+    history.record("перше")
+    let number = history.record("друге")
+    #expect(history.entries().count == 2)
+    // No new file can be made in the folder.
+    try files.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
+    defer {
+      try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+      try? files.removeItem(at: folder)
+    }
+    history.removeLast(number)
+    #expect(history.hasUndoneEntry)
+    #expect(!history.clear())
+    #expect(history.hasUndoneEntry)
+    try files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path)
+    #expect(history.clear())
+    #expect(!history.hasUndoneEntry)
   }
 
   @Test func aFailedSaveIsKnownAndRemovesNothing() throws {
