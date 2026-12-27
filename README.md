@@ -45,7 +45,9 @@ and the punctuation around the word do not matter.
 
 This works until the next key press, click, app or layout change, for 10 seconds at most.
 Only then does MovaSwitch take Cmd-Z; at any other time the shortcut goes to the app in front.
-**Settings… > Exceptions** lists the words and removes them.
+**Settings… > Exceptions** lists the words and removes them. When an exception could not be
+saved, or the undone fix could not be removed from the correction history, Settings says so
+until MovaSwitch quits.
 
 ## Menu bar and windows
 
@@ -207,8 +209,8 @@ tccutil reset Accessibility com.ihororlovskyi.mova-switch
    after it stays too.
 4. Keys typed while the correction is being posted may land in between.
 5. After a click in the middle of a word, the part typed after the click is judged
-   as a word of its own. A focus change inside one app without a click or a key
-   press is not noticed.
+   as a word of its own, and so is the part typed after MovaSwitch was switched on.
+   A focus change inside one app without a click or a key press is not noticed.
 6. An English word with `:` typed in Ukrainian (`руддщЖ`) looks like mixed case and
    stays.
 7. MovaSwitch deletes as many characters as you typed. If macOS autocorrection or a
