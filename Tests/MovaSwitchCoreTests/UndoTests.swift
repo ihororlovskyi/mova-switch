@@ -90,7 +90,13 @@ struct UndoTests {
     #expect(history.entries().map(\.text) == ["перше", "друге"])
     history.removeLast(second)
     #expect(history.entries().map(\.text) == ["перше"])
-    history.removeLast(first)
+    // Only the newest fix can be undone, and only once.
+    history.removeLast(second)
+    #expect(history.entries().map(\.text) == ["перше"])
+    history.removeLast(history.record("друге"))
+    #expect(history.entries().map(\.text) == ["перше"])
+    #expect(history.clear())
+    history.removeLast(history.record("перше"))
     #expect(history.isEmpty)
   }
 
@@ -99,14 +105,15 @@ struct UndoTests {
     let files = FileManager.default
     defer { try? files.removeItem(at: folder) }
     let history = CorrectionHistory(file: folder.appendingPathComponent("corrections.jsonl"))
-    history.record("слово", date: Date(timeIntervalSince1970: 1_000))
+    let date = Date(timeIntervalSince1970: 1_000)
+    history.record("слово", date: date)
     #expect(history.entries().count == 1)
     try files.setAttributes([.posixPermissions: 0o000], ofItemAtPath: history.file.path)
-    let lost = history.record("слово", date: Date(timeIntervalSince1970: 2_000))
+    let lost = history.record("слово", date: date)
     #expect(!history.isEmpty)
     try files.setAttributes([.posixPermissions: 0o600], ofItemAtPath: history.file.path)
     history.removeLast(lost)
-    #expect(history.entries().map(\.date) == [Date(timeIntervalSince1970: 1_000)])
+    #expect(history.entries() == [.init(date: date, text: "слово")])
   }
 
   @Test func aFailedSaveIsKnownAndRemovesNothing() throws {

@@ -15,6 +15,10 @@ public final class CorrectionHistory: @unchecked Sendable {
   var draft: URL { storage.draft }
   /// Writes happen here, so recording never delays typing.
   private let queue = DispatchQueue(label: "mova-switch.history")
+  /// Counts the calls of `record`, all on the main thread.
+  private var lastNumber = 0
+  /// The last line of the file, when it was written since launch. Only used on the queue.
+  private var newestNumber: Int?
 
   public init(file: URL) {
     storage = PrivateFile(url: file)
@@ -37,36 +41,38 @@ public final class CorrectionHistory: @unchecked Sendable {
     }
   }
 
-  /// The entry is as it is stored, whether or not the write succeeds.
+  /// Returns the number that takes this entry back with `removeLast`.
   @discardableResult
-  public func record(_ text: String, date: Date = Date()) -> Entry {
-    // The file keeps whole seconds.
-    let entry = Entry(date: Date(timeIntervalSince1970: date.timeIntervalSince1970.rounded(.down)), text: text)
+  public func record(_ text: String, date: Date = Date()) -> Int {
+    lastNumber += 1
+    let number = lastNumber
     queue.async { [self] in
       let encoder = JSONEncoder()
       encoder.dateEncodingStrategy = .iso8601
       // A history that cannot be read is left as it is, never written over.
-      guard var lines = lines(), let line = try? encoder.encode(entry) else { return }
+      guard var lines = lines(), let line = try? encoder.encode(Entry(date: date, text: text)) else { return }
       lines.append(line)
-      write(lines.suffix(Self.limit))
+      if write(lines.suffix(Self.limit)) { newestNumber = number }
     }
-    return entry
+    return number
   }
 
-  /// Drops the newest entry when it is this one: its fix was undone.
-  public func removeLast(_ entry: Entry) {
+  /// Drops the newest entry when it is this one and was written: its fix was undone.
+  public func removeLast(_ number: Int) {
     queue.async { [self] in
-      guard var lines = lines(), let last = lines.last,
-            (try? Self.decoder.decode(Entry.self, from: last)) == entry else { return }
+      guard number == newestNumber, var lines = lines(), !lines.isEmpty else { return }
       lines.removeLast()
-      if lines.isEmpty { _ = storage.remove() } else { write(lines[...]) }
+      if lines.isEmpty ? storage.remove() : write(lines[...]) { newestNumber = nil }
     }
   }
 
   /// False when the file could not be removed.
   @discardableResult
   public func clear() -> Bool {
-    queue.sync { storage.remove() }
+    queue.sync {
+      newestNumber = nil
+      return storage.remove()
+    }
   }
 
   /// The stored lines, none when there is no file yet; nil when the file cannot be read.
@@ -74,7 +80,7 @@ public final class CorrectionHistory: @unchecked Sendable {
     storage.read()?.split(separator: 0x0A).map { Data($0) }
   }
 
-  private func write(_ lines: ArraySlice<Data>) {
+  private func write(_ lines: ArraySlice<Data>) -> Bool {
     storage.write(lines.reduce(into: Data()) { data, line in
       data.append(line)
       data.append(0x0A)

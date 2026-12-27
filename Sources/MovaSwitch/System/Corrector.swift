@@ -20,8 +20,11 @@ final class Corrector {
   private struct Undo {
     let fix: LastFix
     let previous: InputSources.Layout
-    let record: CorrectionHistory.Entry?
+    let record: Int?
     let caret: KeyboardMonitor.Caret
+    /// `Typist.keyDownCount` when no key but Cmd-Z was pressed since the fix. It also counts
+    /// the keys that Secure Input hides from the tap.
+    let keyDownLimit: Int
     let time = ContinuousClock.now
   }
   private var undo: Undo?
@@ -66,21 +69,25 @@ final class Corrector {
       return
     }
     // The Space that ended the word is already in the text: delete it too and type it again.
-    Typist.retype(deleteCount: deleteCount + 1, text: replacement + " ")
+    let keyDownCount = Typist.keyDownCount
+    let presses = Typist.retype(deleteCount: deleteCount + 1, text: replacement + " ")
     InputSources.select(alternative)
     correctionCount += 1
     let record = settings.recordsWords ? history.record(replacement) : nil
     onCorrection?()
     let fix = LastFix(typed: typed, replacement: replacement, word: word, layoutID: alternative.keyMap.id)
-    offerUndo(fix, previous: current, target: alternative, record: record, caret: caret)
+    offerUndo(
+      fix, previous: current, target: alternative, record: record, caret: caret,
+      keyDownLimit: keyDownCount + presses + 1
+    )
   }
 
   private func offerUndo(
     _ fix: LastFix, previous: InputSources.Layout, target: InputSources.Layout,
-    record: CorrectionHistory.Entry?, caret: KeyboardMonitor.Caret
+    record: Int?, caret: KeyboardMonitor.Caret, keyDownLimit: Int
   ) {
     guard let keyCode = InputSources.undoKeyCode(in: target), undoKey.take(keyCode: keyCode) else { return }
-    undo = Undo(fix: fix, previous: previous, record: record, caret: caret)
+    undo = Undo(fix: fix, previous: previous, record: record, caret: caret, keyDownLimit: keyDownLimit)
     onUndoKeyChange?(keyCode)
     let timer = Timer(timeInterval: TimeInterval(LastFix.lifetime.components.seconds), repeats: false) { [weak self] _ in self?.forgetUndo() }
     // Also while a menu is open.
@@ -110,7 +117,7 @@ final class Corrector {
     }
     let canUndo = settings.isEnabled && undo.fix.canUndo(
       age: ContinuousClock.now - undo.time,
-      isCaretInPlace: undo.caret.isAfterFix(),
+      isCaretInPlace: undo.caret.isAfterFix() && Typist.keyDownCount <= undo.keyDownLimit,
       layoutID: InputSources.currentID(),
       isSecureInput: IsSecureEventInputEnabled()
     )
@@ -138,7 +145,14 @@ final class Corrector {
 enum Typist {
   private static let backspace: CGKeyCode = 51
 
-  static func retype(deleteCount: Int, text: String) {
+  /// Key presses of this Mac so far, the synthetic ones included.
+  static var keyDownCount: Int {
+    Int(CGEventSource.counterForEventType(.hidSystemState, eventType: .keyDown))
+  }
+
+  /// Returns the number of key presses.
+  @discardableResult
+  static func retype(deleteCount: Int, text: String) -> Int {
     let source = CGEventSource(stateID: .privateState)
     for _ in 0..<deleteCount {
       post(source: source, keyCode: backspace, text: nil)
@@ -146,6 +160,7 @@ enum Typist {
     for character in text {
       post(source: source, keyCode: 0, text: String(character))
     }
+    return deleteCount + text.count
   }
 
   static func press(_ keyCode: CGKeyCode, flags: CGEventFlags) {
