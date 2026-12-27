@@ -13,6 +13,7 @@
 1. New app icon: blue glass with the A and Ї keys.
 2. The menu bar icon shows the current layout: the A or the Ї key is filled. It keeps its
    width, whatever the number of fixes.
+3. The menu bar icon is gray while MovaSwitch is off, and Enabled is the first row of Settings.
 
 ## 0.0.2 - Unreleased
 

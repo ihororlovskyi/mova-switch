@@ -52,10 +52,10 @@ Only then does MovaSwitch take Cmd-Z; at any other time the shortcut goes to the
 The menu bar icon shows the A and Ї keys, and the key of the current layout is filled, also
 after you switch the layout yourself. With a layout of another language neither is. The number
 of fixes since launch is in the corner (`99+` from 100); while it is zero, an arrow takes its
-place. The menu shows the exact number, the Enabled toggle and the state of both permissions,
-and opens:
+place. While the app is off, the whole icon is gray. The menu shows the exact number, the
+Enabled toggle and the state of both permissions, and opens:
 
-1. **Settings…** - Launch at Login, Enabled, the correction history, the
+1. **Settings…** - Enabled, Launch at Login, the correction history, the
    exceptions and the permissions.
 2. **Check for Updates…** - compares this copy with the latest GitHub release.
 3. **About MovaSwitch** - version, commit, release date and links.

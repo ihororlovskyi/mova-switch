@@ -11,19 +11,25 @@ enum StatusIcon {
     let ink, paper, arrow: String
     static let light = Palette(ink: "#000", paper: "#fff", arrow: "#919191")
     static let dark = Palette(ink: "#fff", paper: "#000", arrow: "#6c6c6c")
+    /// The whole mark in the gray of the arrow, for a switched off app.
+    var off: Palette { Palette(ink: arrow, paper: paper, arrow: arrow) }
   }
 
   /// `active` is nil for a layout of another language: then no key is filled.
-  static func image(count: Int, active: Language?) -> NSImage {
-    let light = NSImage(data: Data(svg(count: count, active: active, .light).utf8))
-    let dark = NSImage(data: Data(svg(count: count, active: active, .dark).utf8))
+  static func image(count: Int, active: Language?, isEnabled: Bool = true) -> NSImage {
+    func theme(_ colors: Palette) -> NSImage? {
+      NSImage(data: Data(svg(count: count, active: active, isEnabled ? colors : colors.off).utf8))
+    }
+    let light = theme(.light)
+    let dark = theme(.dark)
     let image = NSImage(size: NSSize(width: side, height: side), flipped: false) { rect in
       let isDark = NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
       (isDark ? dark : light)?.draw(in: rect)
       return true
     }
     let layout = active.map { ", \(String(describing: $0).capitalized) layout" } ?? ""
-    image.accessibilityDescription = "MovaSwitch\(layout), \(count) \(count == 1 ? "correction" : "corrections")"
+    let off = isEnabled ? "" : ", off"
+    image.accessibilityDescription = "MovaSwitch\(off)\(layout), \(count) \(count == 1 ? "correction" : "corrections")"
     return image
   }
 

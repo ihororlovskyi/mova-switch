@@ -350,6 +350,15 @@ struct StatusIconTests {
     #expect(colors(StatusIcon.image(count: 0, active: nil), .aqua, at: keys) == ["clear", "clear"])
   }
 
+  @Test func theWholeMarkIsGrayWhileOff() {
+    let icon = StatusIcon.image(count: 10, active: .english, isEnabled: false)
+    // The filled A key, the frame of the Ї key and the plate of the count.
+    let marks = [(5.8, 1.8), (10.9, 16.2), (13.0, 5.5)]
+    #expect(colors(icon, .aqua, at: marks) == ["919191", "919191", "919191"])
+    #expect(colors(icon, .darkAqua, at: marks) == ["6c6c6c", "6c6c6c", "6c6c6c"])
+    #expect(icon.accessibilityDescription == "MovaSwitch, off, English layout, 10 corrections")
+  }
+
   @Test func theArrowStaysGrayWhenTheThemeChanges() {
     let icon = StatusIcon.image(count: 5, active: .english)
     let arrow = [(2.3, 15.5)]

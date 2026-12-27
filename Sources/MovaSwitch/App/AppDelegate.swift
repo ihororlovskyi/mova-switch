@@ -85,7 +85,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
 
   @objc private func refreshIcon() {
     statusItem?.button?.image = StatusIcon.image(
-      count: corrector.correctionCount, active: InputSources.current()?.keyMap.language
+      count: corrector.correctionCount, active: InputSources.current()?.keyMap.language, isEnabled: settings.isEnabled
     )
   }
 

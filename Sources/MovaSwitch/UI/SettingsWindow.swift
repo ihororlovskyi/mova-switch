@@ -31,9 +31,9 @@ struct SettingsView: View {
   var body: some View {
     Form {
       Section("General") {
+        row("Enabled", model.isEnabled) { model.setEnabled($0) }
         row("Launch at Login", model.launchesAtLogin) { model.setLaunchesAtLogin($0) }
         if let note = model.loginNote { caption(note) }
-        row("Enabled", model.isEnabled) { model.setEnabled($0) }
       }
       Section("Correction history") {
         Text("Count always kept")
