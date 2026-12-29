@@ -169,6 +169,7 @@ Requires Xcode 16 and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
 scripts/test.sh        # unit tests of the detector, updates, history, exceptions and views
 scripts/build-app.sh   # ad-hoc signed build/MovaSwitch.app
 scripts/build-rc.sh 1  # release candidate of a clean commit in build/rc/
+scripts/check-rc.sh    # types into its own window to check the app in /Applications
 ```
 
 Candidates are signed with the maintainer's own certificate, so that macOS keeps the
