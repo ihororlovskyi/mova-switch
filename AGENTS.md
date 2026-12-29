@@ -10,7 +10,7 @@ layout. The app is in `Sources/MovaSwitch`, the detector in `Sources/MovaSwitchC
 1. Change project settings in `project.yml`: the scripts generate the Xcode project from it, and Git
    ignores the result.
 1. The app sees every key press. Keep typed text in memory only: never write it to disk or a log, and
-   add no network requests (`README.md`, "Privacy").
+   add no network requests besides the update check that the user starts (`README.md`, "Privacy").
 1. `.github/workflows/auto-reviewer.yaml` names the `CI` workflow, its `test` job and its
    `pull_request` trigger: change them in both files together.
 
