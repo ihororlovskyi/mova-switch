@@ -3,7 +3,7 @@ import Foundation
 public final class Settings {
   private let defaults: UserDefaults
   private let enabledKey = "enabled"
-  private let dockKey = "showInDock"
+  private let totalKey = "correctionTotal"
   private let recordKey = "recordCorrectedWords"
   private let launchedKey = "launchedBuilds"
 
@@ -16,10 +16,16 @@ public final class Settings {
     set { defaults.set(newValue, forKey: enabledKey) }
   }
 
-  /// Off until the user switches it on.
-  public var showsInDock: Bool {
-    get { defaults.bool(forKey: dockKey) }
-    set { defaults.set(newValue, forKey: dockKey) }
+  /// The fixes of all sessions, without the undone ones.
+  public var correctionTotal: Int {
+    get { defaults.integer(forKey: totalKey) }
+    set { defaults.set(newValue, forKey: totalKey) }
+  }
+
+  /// Versions before 0.0.4 kept no total: the first launch starts it from the recorded fixes.
+  public func startCorrectionTotal(from recorded: @autoclosure () -> Int) {
+    guard defaults.object(forKey: totalKey) == nil else { return }
+    correctionTotal = recorded()
   }
 
   /// Off until the user switches it on.

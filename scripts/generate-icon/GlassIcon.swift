@@ -3,8 +3,6 @@ import MovaSwitchCore
 
 /// The A and Ї keys, the count and the switch arrows on the glass tile of the app icon. The key of
 /// the current layout and the count are raised, everything else is cut into the glass.
-///
-/// The app icon file and the live Dock icon are both drawn here.
 enum GlassIcon {
   /// The width of the outlines and of the gap around the count, in units of the menu bar icon.
   private static let line: CGFloat = 4.125 / 5.6

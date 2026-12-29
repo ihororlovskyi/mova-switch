@@ -55,16 +55,16 @@ The menu bar icon shows the A and Ї keys, and the key of the current layout is 
 after you switch the layout yourself. With a layout of another language neither is. The number
 of fixes since launch is in the corner (`99+` from 100); while it is zero, an arrow takes its
 place. While the app is off, the icon is gray, without the count, and MovaSwitch does not
-listen to the keyboard. The menu shows the exact number, the
+listen to the keyboard. The menu shows the exact number, the total of all sessions, the
 Enabled toggle and the state of both permissions, and opens:
 
-1. **Settings…** - Enabled, Launch at Login, Show in Dock, the correction history, the
-   exceptions and the permissions.
+1. **Settings…** - Enabled, Launch at Login, the correction history, the exceptions and the
+   permissions.
 2. **Check for Updates…** - compares this copy with the latest GitHub release.
 3. **About MovaSwitch** - version, commit, release date and links.
 
-**Show in Dock** is off by default. The Dock icon shows the same layout and number of fixes
-as the menu bar icon, and a click on it opens Settings.
+The total leaves out the fixes you undid. Versions before 0.0.4 did not keep it, so it starts
+from the fixes in the correction history, if any. **Clear History…** does not change it.
 
 ## Privacy
 
@@ -75,7 +75,8 @@ not logged.
 
 A word whose fix you undid is saved in lower case, without the punctuation around it
 or a time, in `exceptions.txt` in the folder below (readable by your user only) until you
-remove it in Settings. This is the only typed text saved by default.
+remove it in Settings. This is the only typed text saved by default. The total of fixes is
+saved as a number.
 
 **Record corrected words** in Settings is off by default. When you switch it on, the
 corrected text of each fix and its time are saved on this Mac only, in

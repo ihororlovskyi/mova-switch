@@ -5,6 +5,7 @@ struct MenuState: Equatable {
   var version = ""
   var isEnabled = true
   var correctionCount = 0
+  var correctionTotal = 0
   var canListen = false
   var canPost = false
   var isTapRunning = false
@@ -59,6 +60,7 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     enabled.state = state.isEnabled ? .on : .off
     menu.addItem(enabled)
     menu.addItem(disabled("Corrections this session: \(state.correctionCount)"))
+    menu.addItem(disabled("Corrections total: \(state.correctionTotal)"))
     menu.addItem(.separator())
 
     menu.addItem(disabled("Input Monitoring: \(state.canListen ? "allowed" : "not allowed")"))
@@ -79,24 +81,6 @@ final class StatusMenu: NSObject, NSMenuDelegate {
     menu.addItem(item("Check for Updates…", #selector(checkForUpdates)))
     menu.addItem(.separator())
     menu.addItem(NSMenuItem(title: "Quit MovaSwitch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
-  }
-
-  /// The menu bar of the app itself, for when it is in the Dock.
-  func makeMainMenu() -> NSMenu {
-    let appMenu = NSMenu()
-    appMenu.items = [
-      item("About MovaSwitch", #selector(showAbout)),
-      .separator(),
-      item("Settings…", #selector(showSettings), key: ","),
-      item("Check for Updates…", #selector(checkForUpdates)),
-      .separator(),
-      NSMenuItem(title: "Quit MovaSwitch", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"),
-    ]
-    let mainMenu = NSMenu()
-    let appItem = NSMenuItem()
-    appItem.submenu = appMenu
-    mainMenu.addItem(appItem)
-    return mainMenu
   }
 
   func menuWillOpen(_ menu: NSMenu) {

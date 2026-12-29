@@ -35,6 +35,7 @@ final class Corrector {
     self.settings = settings
     self.history = history
     self.exceptions = exceptions
+    settings.startCorrectionTotal(from: history.entries().count)
   }
 
   /// Languages whose spell-checker dictionary is not on this Mac; fixes are off until it is.
@@ -73,6 +74,7 @@ final class Corrector {
     let presses = Typist.retype(deleteCount: deleteCount + 1, text: replacement + " ")
     InputSources.select(alternative)
     correctionCount += 1
+    settings.correctionTotal += 1
     let record = settings.recordsWords ? history.record(replacement) : nil
     onCorrection?()
     let fix = LastFix(typed: typed, replacement: replacement, word: word, layoutID: alternative.keyMap.id)
@@ -135,6 +137,7 @@ final class Corrector {
     InputSources.select(undo.previous)
     held.reset()
     correctionCount -= 1
+    settings.correctionTotal -= 1
     if let record = undo.record { history.removeLast(record) }
     exceptions.add(undo.fix.word)
     onUndo?()

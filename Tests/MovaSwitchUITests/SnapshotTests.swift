@@ -75,32 +75,6 @@ struct SnapshotTests {
     }
   }
 
-  /// The Dock icon at 128 pt on a 2x screen, the same rows as above without the switched off one.
-  @Test func dockIcons() throws {
-    let counts = [0, 1, 9, 10, 99, 100]
-    let layouts: [Language?] = [.ukrainian, .english, nil]
-    let file = URL(fileURLWithPath: #filePath)
-      .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-      .appendingPathComponent("Sources/MovaSwitch/Resources/GlassTile.png")
-    let tile = NSImage(contentsOf: file)!.cgImage(forProposedRect: nil, context: nil, hints: nil)!
-    let size = NSSize(width: counts.count * 128, height: layouts.count * 128)
-    let sheet = bitmap(size, scale: 2)
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: sheet)
-    NSColor(white: 0.5, alpha: 1).setFill()
-    NSRect(origin: .zero, size: size).fill()
-    for (row, layout) in layouts.enumerated() {
-      for (column, count) in counts.enumerated() {
-        let image = GlassIcon.image(on: tile, count: count, active: layout)!
-        NSImage(cgImage: image, size: .zero).draw(in: NSRect(
-          x: column * 128, y: (layouts.count - 1 - row) * 128, width: 128, height: 128
-        ))
-      }
-    }
-    NSGraphicsContext.restoreGraphicsState()
-    try write(sheet, "dock-2x")
-  }
-
   @Test func about() async throws {
     for (mode, appearance) in appearances {
       for tag in [nil, "0.0.3"] {
@@ -154,7 +128,7 @@ struct SnapshotTests {
   /// Menus cannot be drawn offscreen; this lists the rows the real menu holds.
   @Test func menuRows() throws {
     let menu = StatusMenu(actions: MenuActions())
-    menu.update(MenuState(version: version.full, correctionCount: 127, canListen: true, canPost: true, isTapRunning: true))
+    menu.update(MenuState(version: version.full, correctionCount: 127, correctionTotal: 1984, canListen: true, canPost: true, isTapRunning: true))
     let rows = menu.menu.items.filter { $0.view == nil }.map {
       $0.isSeparatorItem ? "---" : "\($0.state == .on ? "✓ " : "")\($0.title)  \($0.keyEquivalent)"
     }

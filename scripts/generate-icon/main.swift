@@ -1,6 +1,5 @@
-// Draws the empty glass tile and the app icon: run scripts/generate-icon.sh [preview.png].
-// The glass is a gradient mesh; the keys, the count and the arrow on it come from GlassIcon,
-// which the app also uses for the live Dock icon.
+// Draws the app icon: run scripts/generate-icon.sh [preview.png].
+// The glass is a gradient mesh; the keys, the count and the arrow on it come from GlassIcon.
 import AppKit
 import MovaSwitchCore
 
@@ -287,7 +286,6 @@ for size in [16, 32, 128, 256, 512] {
     }
   }
 }
-try png(glassTile, 512).write(to: resources.appendingPathComponent("GlassTile.png"))
 let process = try Process.run(
   URL(fileURLWithPath: "/usr/bin/iconutil"),
   arguments: ["-c", "icns", iconset.path, "-o", resources.appendingPathComponent("AppIcon.icns").path]

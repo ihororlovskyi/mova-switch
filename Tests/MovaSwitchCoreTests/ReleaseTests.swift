@@ -131,11 +131,13 @@ struct SettingsAndHistoryTests {
     #expect(settings.recordsWords)
   }
 
-  @Test func theDockIconIsOffUntilSwitchedOn() {
+  @Test func theTotalStartsFromTheRecordedFixesOnce() {
     let defaults = makeDefaults()
-    #expect(!Settings(defaults: defaults).showsInDock)
-    Settings(defaults: defaults).showsInDock = true
-    #expect(Settings(defaults: defaults).showsInDock)
+    Settings(defaults: defaults).startCorrectionTotal(from: 84)
+    #expect(Settings(defaults: defaults).correctionTotal == 84)
+    Settings(defaults: defaults).correctionTotal += 1
+    Settings(defaults: defaults).startCorrectionTotal(from: 3)
+    #expect(Settings(defaults: defaults).correctionTotal == 85)
   }
 
   @Test func enabledSurvivesARestart() {
