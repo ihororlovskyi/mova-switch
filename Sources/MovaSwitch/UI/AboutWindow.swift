@@ -1,7 +1,7 @@
 import AppKit
 import MovaSwitchCore
 
-/// About: icon, name, version, release date, a line for a known update, links, license.
+/// About: icon, name, version, release date, a line for a known update, links, copyright.
 final class AboutWindow: NSObject {
   static let repository = URL(string: "https://github.com/ihororlovskyi/mova-switch")!
 
@@ -28,7 +28,7 @@ final class AboutWindow: NSObject {
   /// The page of this version; a release candidate has none, so it gets the release list.
   var releaseNotes: URL {
     version.prerelease == nil && !version.number.isEmpty
-      ? Self.repository.appendingPathComponent("releases/tag/v" + version.number)
+      ? Self.repository.appendingPathComponent("releases/tag/" + version.number)
       : Self.repository.appendingPathComponent("releases")
   }
 
@@ -45,7 +45,7 @@ final class AboutWindow: NSObject {
       views.append(label(released, font: .systemFont(ofSize: 12), color: .secondaryLabelColor))
     }
     if let availableTag {
-      let update = link("Update available \(availableTag)", #selector(openUpdates), size: 13)
+      let update = link("Update available v\(availableTag)", #selector(openUpdates), size: 13)
       views.append(update)
     }
     let links = NSStackView(views: [
@@ -56,7 +56,6 @@ final class AboutWindow: NSObject {
     links.spacing = 4
     views += [
       links,
-      label("MIT License", font: .systemFont(ofSize: 11), color: .secondaryLabelColor),
       label("© 2026 Ihor Orlovskyi", font: .systemFont(ofSize: 11), color: .secondaryLabelColor),
     ]
 

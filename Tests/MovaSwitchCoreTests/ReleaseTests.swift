@@ -8,7 +8,7 @@ struct AppVersionTests {
       "CFBundleShortVersionString": "0.0.2", "AppPrerelease": "rc1",
       "AppCommit": "abc1234", "AppBuildDate": "2026-12-24",
     ])
-    #expect(version.line == "Version 0.0.2-rc1 (abc1234)")
+    #expect(version.line == "Version v0.0.2-rc1 (abc1234)")
     #expect(version.releaseLine == "Released 24 Dec 2026")
   }
 
@@ -26,7 +26,7 @@ struct AppVersionTests {
 
   @Test func missingKeysHideTheirParts() {
     let version = AppVersion(info: ["CFBundleShortVersionString": "0.0.2", "AppBuildDate": "24.12.2026"])
-    #expect(version.line == "Version 0.0.2")
+    #expect(version.line == "Version v0.0.2")
     #expect(version.releaseLine == nil)
     #expect(AppVersion(info: [:]).line == nil)
   }
@@ -51,14 +51,14 @@ struct UpdateCheckTests {
   }
 
   @Test func comparesNumbers() throws {
-    #expect(try check(tag: "v0.0.10") == .available("v0.0.10"))
-    #expect(try check(tag: "0.0.3") == .available("v0.0.3"))
+    #expect(try check(tag: "v0.0.10") == .available("0.0.10"))
+    #expect(try check(tag: "0.0.3") == .available("0.0.3"))
     #expect(try check(tag: "v0.0.2") == .current)
     #expect(try check(tag: "v0.0.1") == .ahead)
   }
 
   @Test func releaseCandidateIsOlderThanItsRelease() throws {
-    #expect(try check(tag: "v0.0.2", prerelease: "rc1") == .available("v0.0.2"))
+    #expect(try check(tag: "v0.0.2", prerelease: "rc1") == .available("0.0.2"))
     #expect(try check(tag: "v0.0.1", prerelease: "rc1") == .ahead)
   }
 
@@ -131,11 +131,13 @@ struct SettingsAndHistoryTests {
     #expect(settings.recordsWords)
   }
 
-  @Test func theDockIconIsOffUntilSwitchedOn() {
+  @Test func theTotalStartsFromTheRecordedFixesOnce() {
     let defaults = makeDefaults()
-    #expect(!Settings(defaults: defaults).showsInDock)
-    Settings(defaults: defaults).showsInDock = true
-    #expect(Settings(defaults: defaults).showsInDock)
+    Settings(defaults: defaults).startCorrectionTotal(from: 84)
+    #expect(Settings(defaults: defaults).correctionTotal == 84)
+    Settings(defaults: defaults).correctionTotal += 1
+    Settings(defaults: defaults).startCorrectionTotal(from: 3)
+    #expect(Settings(defaults: defaults).correctionTotal == 85)
   }
 
   @Test func enabledSurvivesARestart() {

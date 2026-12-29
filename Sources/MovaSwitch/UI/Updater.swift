@@ -184,7 +184,7 @@ final class Updater: NSObject {
   }
 
   private(set) lazy var releaseButton = button("View Release on GitHub", #selector(viewRelease))
-  private(set) lazy var checkButton = button("Check for Updates", #selector(check))
+  private(set) lazy var checkButton = button("Check Again", #selector(check))
   private(set) lazy var runButton = button("Run in Terminal", #selector(runInTerminal))
   private(set) lazy var copyRow = NSStackView(views: [
     button("Copy Command", #selector(copyCommand)), button("Open Terminal", #selector(openTerminal)),
@@ -305,7 +305,7 @@ final class Updater: NSObject {
       details.stringValue = "This version is newer than the latest stable release."
     case .available(let tag):
       status.stringValue = "Available"
-      details.stringValue = "MovaSwitch \(tag) is ready to install."
+      details.stringValue = "MovaSwitch v\(tag) is ready to install."
     case .failed(let failure):
       status.stringValue = "Update Failed"
       status.textColor = .systemRed

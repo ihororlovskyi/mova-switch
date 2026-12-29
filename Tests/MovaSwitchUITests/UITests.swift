@@ -40,13 +40,15 @@ struct UpdaterTests {
 
   @Test func newReleaseEnablesAllThreeButtons() async {
     var opened: URL?
-    let updater = makeUpdater(opened: { opened = $0 }) { _ in answer("v0.0.3") }
+    let updater = makeUpdater(opened: { opened = $0 }) { _ in answer("0.0.3") }
     updater.check()
     #expect(updater.status.stringValue == "Checking")
     #expect(!updater.checkButton.isEnabled)
     await updater.task?.value
-    #expect(updater.availableTag == "v0.0.3")
+    #expect(updater.availableTag == "0.0.3")
     #expect(updater.status.stringValue == "Available")
+    #expect(updater.details.stringValue == "MovaSwitch v0.0.3 is ready to install.")
+    #expect(updater.checkButton.title == "Check Again")
     #expect(updater.releaseButton.isEnabled && updater.runButton.isEnabled && updater.checkButton.isEnabled)
     #expect(updater.command.stringValue == "brew update && brew upgrade --cask mova-switch")
     #expect(!updater.warning.isHidden)
@@ -54,7 +56,7 @@ struct UpdaterTests {
       #expect(button.keyEquivalent.isEmpty)
     }
     updater.releaseButton.performClick(nil)
-    #expect(opened?.absoluteString == "https://github.com/ihororlovskyi/mova-switch/releases/tag/v0.0.3")
+    #expect(opened?.absoluteString == "https://github.com/ihororlovskyi/mova-switch/releases/tag/0.0.3")
   }
 
   @Test func copyStaysAvailableAfterTypingIntoTheTerminal() async throws {
@@ -223,13 +225,13 @@ struct UpdaterTests {
     updater.check()
     await updater.task?.value
     #expect(updater.availableTag == nil)
-    latest = "v0.0.2"
+    latest = "0.0.2"
     updater.check()
     await updater.task?.value
-    #expect(updater.availableTag == "v0.0.2")
+    #expect(updater.availableTag == "0.0.2")
     #expect(!updater.runButton.isEnabled)
     updater.releaseButton.performClick(nil)
-    #expect(opened?.lastPathComponent == "v0.0.2")
+    #expect(opened?.lastPathComponent == "0.0.2")
   }
 
   @Test func unknownInstallSuggestsNoCommand() async {
@@ -268,9 +270,9 @@ struct MenuTests {
 
   @Test func orderFollowsTheAppStandard() {
     let menu = StatusMenu(actions: MenuActions())
-    menu.update(MenuState(version: "0.0.2", correctionCount: 127, canListen: true, canPost: true, isTapRunning: true))
+    menu.update(MenuState(version: "0.0.2", correctionCount: 127, correctionTotal: 1984, canListen: true, canPost: true, isTapRunning: true))
     #expect(titles(menu.menu) == [
-      "About MovaSwitch", "-", "Enabled", "Corrections this session: 127", "-",
+      "About MovaSwitch", "-", "Enabled", "Corrections this session: 127", "Corrections total: 1984", "-",
       "Input Monitoring: allowed", "Accessibility: allowed", "-",
       "Settings…", "Check for Updates…", "-", "Quit MovaSwitch",
     ])
@@ -295,14 +297,6 @@ struct MenuTests {
     #expect(toggles == 1)
     // The keyboard tap is stopped on purpose.
     #expect(!titles(menu.menu).contains { $0.hasPrefix("Keyboard tap") })
-  }
-
-  @Test func theDockAppHasTheServiceItems() {
-    let main = StatusMenu(actions: MenuActions()).makeMainMenu()
-    #expect(main.items.count == 1)
-    #expect(titles(main.items[0].submenu!) == [
-      "About MovaSwitch", "-", "Settings…", "Check for Updates…", "-", "Quit MovaSwitch",
-    ])
   }
 
   @Test func missingPermissionsAreNamed() {
@@ -351,13 +345,19 @@ struct AboutTests {
 
   @Test func updateLineAppearsOnlyForAKnownUpdate() {
     let about = AboutWindow(version: AppVersion(info: info), icon: NSImage(), showUpdates: {}, open: { _ in })
-    let lines = texts(about.window.contentView!)
-    #expect(lines.contains("Version 0.0.2-rc1 (abc1234)"))
-    #expect(lines.contains("Released 24 Dec 2026"))
-    #expect(!lines.contains { $0.hasPrefix("Update available") })
-    about.update(availableTag: "v0.0.3")
+    #expect(texts(about.window.contentView!) == [
+      "MovaSwitch", "Version v0.0.2-rc1 (abc1234)", "Released 24 Dec 2026",
+      "Release Notes", "·", "GitHub", "·", "Report an Issue", "© 2026 Ihor Orlovskyi",
+    ])
+    about.update(availableTag: "0.0.3")
     #expect(texts(about.window.contentView!).contains("Update available v0.0.3"))
     #expect(about.releaseNotes.absoluteString == "https://github.com/ihororlovskyi/mova-switch/releases")
+  }
+
+  @Test func releaseNotesOpenTheTagWithoutV() {
+    let release = AppVersion(info: ["CFBundleShortVersionString": "0.0.4"])
+    let about = AboutWindow(version: release, icon: NSImage(), showUpdates: {}, open: { _ in })
+    #expect(about.releaseNotes.absoluteString == "https://github.com/ihororlovskyi/mova-switch/releases/tag/0.0.4")
   }
 }
 
@@ -451,53 +451,5 @@ struct StatusIconTests {
     #expect(!image.isTemplate)
     #expect(image.accessibilityDescription == "MovaSwitch, Ukrainian layout, 100 corrections")
     #expect(StatusIcon.image(count: 1, active: nil).accessibilityDescription == "MovaSwitch, 1 correction")
-  }
-}
-
-struct GlassIconTests {
-  private let tile: CGImage = {
-    let file = URL(fileURLWithPath: #filePath)
-      .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-      .appendingPathComponent("Sources/MovaSwitch/Resources/GlassTile.png")
-    return NSImage(contentsOf: file)!.cgImage(forProposedRect: nil, context: nil, hints: nil)!
-  }()
-
-  /// The brightness at points given in units of the mark, 0 to 22 from its upper left corner.
-  private func brightness(_ image: CGImage, at points: [(Double, Double)]) -> [Double] {
-    let bitmap = NSBitmapImageRep(cgImage: image)
-    let mark = Double(image.width) * 824 / 1024 * 246.4 / 290
-    let origin = (Double(image.width) - mark) / 2
-    return points.map { x, y in
-      let color = bitmap.colorAt(x: Int(origin + x * mark / 22), y: Int(origin + y * mark / 22))!
-      return Double(color.redComponent + color.greenComponent + color.blueComponent) / 3
-    }
-  }
-
-  @Test func theKeyOfTheLayoutIsRaised() throws {
-    // Inside the A key and inside the Ї key, beside the letters.
-    let keys = [(2.5, 5.0), (11.5, 17.0)]
-    let glass = brightness(tile, at: keys)
-    let raised = { (active: Language?) in
-      zip(brightness(try #require(GlassIcon.image(on: tile, count: 0, active: active)), at: keys), glass).map { $0 - $1 > 0.1 }
-    }
-    #expect(try raised(.english) == [true, false])
-    #expect(try raised(.ukrainian) == [false, true])
-    #expect(try raised(nil) == [false, false])
-  }
-
-  @Test func theCountIsThePlateOfTheMenuBarIcon() throws {
-    // Parts of the plate: for "99+" only, from two digits, for any number.
-    let plate = [(8.0, 3.0), (12.1, 4.5), (21.0, 3.0)]
-    let glass = brightness(tile, at: plate)
-    for (count, wanted) in [(0, "   "), (1, "  #"), (9, "  #"), (10, " ##"), (99, " ##"), (100, "###")] {
-      let icon = try #require(GlassIcon.image(on: tile, count: count, active: .ukrainian))
-      let shown = zip(brightness(icon, at: plate), glass).map { $0 - $1 > 0.1 ? "#" : " " }.joined()
-      #expect(shown == wanted, "count \(count)")
-    }
-  }
-
-  @Test func theSizeIsTheSizeOfTheTile() throws {
-    let icon = try #require(GlassIcon.image(on: tile, count: 100, active: nil))
-    #expect(icon.width == 512 && icon.height == 512)
   }
 }

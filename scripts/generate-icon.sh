@@ -1,5 +1,5 @@
 #!/bin/sh
-# Draws Resources/AppIcon.icns and Resources/GlassTile.png: scripts/generate-icon.sh [preview.png]
+# Draws Resources/AppIcon.icns: scripts/generate-icon.sh [preview.png]
 set -e
 
 PROJECT_ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
@@ -13,5 +13,5 @@ swiftc -O -parse-as-library -static -emit-library -emit-module -module-name Mova
   "$SOURCES"/MovaSwitchCore/*.swift
 swiftc -O -module-name GenerateIcon -I "$WORK" -L "$WORK" -lMovaSwitchCore -o "$WORK/generate-icon" \
   "$PROJECT_ROOT/scripts/generate-icon/main.swift" \
-  "$SOURCES/MovaSwitch/UI/GlassIcon.swift" "$SOURCES/MovaSwitch/UI/StatusIcon.swift"
+  "$PROJECT_ROOT/scripts/generate-icon/GlassIcon.swift" "$SOURCES/MovaSwitch/UI/StatusIcon.swift"
 "$WORK/generate-icon" "$@"
