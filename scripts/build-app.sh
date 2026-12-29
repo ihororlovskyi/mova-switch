@@ -46,5 +46,8 @@ fi
 if [ -n "${MOVASWITCH_SOURCE_DIR:-}" ]; then
   stamp AppSourceDirectory "$MOVASWITCH_SOURCE_DIR"
 fi
+# The debug map names every source file by its full path on this Mac.
+strip -S -x "$OUTPUT/Contents/MacOS/MovaSwitch" \
+  "$OUTPUT/Contents/Frameworks/MovaSwitchCore.framework/Versions/A/MovaSwitchCore"
 codesign --force --deep --sign "${MOVASWITCH_SIGN_IDENTITY:--}" "$OUTPUT"
 echo "$OUTPUT"
