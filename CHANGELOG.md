@@ -8,6 +8,10 @@
 2. The button that repeats the check in the Check for Updates window is called **Check Again**.
 3. Release tags have no `v`: `0.0.4` instead of `v0.0.4`.
 
+### Fixed
+
+1. The version in the About row of the menu is readable on a dark menu.
+
 ## 0.0.3 - 2026-12-28
 
 Includes the changes of 0.0.2, which was not released on its own.

@@ -146,6 +146,5 @@ final class StatusMenu: NSObject, NSMenuDelegate {
 
 /// Clicks go through to the menu item under it.
 private final class VersionLabel: NSTextField {
-  override var allowsVibrancy: Bool { false }
   override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
