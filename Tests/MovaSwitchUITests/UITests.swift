@@ -40,13 +40,15 @@ struct UpdaterTests {
 
   @Test func newReleaseEnablesAllThreeButtons() async {
     var opened: URL?
-    let updater = makeUpdater(opened: { opened = $0 }) { _ in answer("v0.0.3") }
+    let updater = makeUpdater(opened: { opened = $0 }) { _ in answer("0.0.3") }
     updater.check()
     #expect(updater.status.stringValue == "Checking")
     #expect(!updater.checkButton.isEnabled)
     await updater.task?.value
-    #expect(updater.availableTag == "v0.0.3")
+    #expect(updater.availableTag == "0.0.3")
     #expect(updater.status.stringValue == "Available")
+    #expect(updater.details.stringValue == "MovaSwitch v0.0.3 is ready to install.")
+    #expect(updater.checkButton.title == "Check Again")
     #expect(updater.releaseButton.isEnabled && updater.runButton.isEnabled && updater.checkButton.isEnabled)
     #expect(updater.command.stringValue == "brew update && brew upgrade --cask mova-switch")
     #expect(!updater.warning.isHidden)
@@ -54,7 +56,7 @@ struct UpdaterTests {
       #expect(button.keyEquivalent.isEmpty)
     }
     updater.releaseButton.performClick(nil)
-    #expect(opened?.absoluteString == "https://github.com/ihororlovskyi/mova-switch/releases/tag/v0.0.3")
+    #expect(opened?.absoluteString == "https://github.com/ihororlovskyi/mova-switch/releases/tag/0.0.3")
   }
 
   @Test func copyStaysAvailableAfterTypingIntoTheTerminal() async throws {
@@ -223,13 +225,13 @@ struct UpdaterTests {
     updater.check()
     await updater.task?.value
     #expect(updater.availableTag == nil)
-    latest = "v0.0.2"
+    latest = "0.0.2"
     updater.check()
     await updater.task?.value
-    #expect(updater.availableTag == "v0.0.2")
+    #expect(updater.availableTag == "0.0.2")
     #expect(!updater.runButton.isEnabled)
     updater.releaseButton.performClick(nil)
-    #expect(opened?.lastPathComponent == "v0.0.2")
+    #expect(opened?.lastPathComponent == "0.0.2")
   }
 
   @Test func unknownInstallSuggestsNoCommand() async {
@@ -351,13 +353,19 @@ struct AboutTests {
 
   @Test func updateLineAppearsOnlyForAKnownUpdate() {
     let about = AboutWindow(version: AppVersion(info: info), icon: NSImage(), showUpdates: {}, open: { _ in })
-    let lines = texts(about.window.contentView!)
-    #expect(lines.contains("Version 0.0.2-rc1 (abc1234)"))
-    #expect(lines.contains("Released 24 Dec 2026"))
-    #expect(!lines.contains { $0.hasPrefix("Update available") })
-    about.update(availableTag: "v0.0.3")
+    #expect(texts(about.window.contentView!) == [
+      "MovaSwitch", "Version v0.0.2-rc1 (abc1234)", "Released 24 Dec 2026",
+      "Release Notes", "·", "GitHub", "·", "Report an Issue", "© 2026 Ihor Orlovskyi",
+    ])
+    about.update(availableTag: "0.0.3")
     #expect(texts(about.window.contentView!).contains("Update available v0.0.3"))
     #expect(about.releaseNotes.absoluteString == "https://github.com/ihororlovskyi/mova-switch/releases")
+  }
+
+  @Test func releaseNotesOpenTheTagWithoutV() {
+    let release = AppVersion(info: ["CFBundleShortVersionString": "0.0.4"])
+    let about = AboutWindow(version: release, icon: NSImage(), showUpdates: {}, open: { _ in })
+    #expect(about.releaseNotes.absoluteString == "https://github.com/ihororlovskyi/mova-switch/releases/tag/0.0.4")
   }
 }
 

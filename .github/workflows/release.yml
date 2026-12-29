@@ -1,7 +1,7 @@
 name: Release
 on:
   push:
-    tags: ['v*']
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
 permissions:
   contents: write
 jobs:
@@ -37,19 +37,19 @@ jobs:
           persist-credentials: false
       - run: brew install xcodegen
       - run: scripts/test.sh
-      - run: scripts/build-release.sh "${GITHUB_REF_NAME#v}"
+      - run: scripts/build-release.sh "$GITHUB_REF_NAME"
       - name: Create GitHub release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
+          version="$GITHUB_REF_NAME"
           zip="build/MovaSwitch-v$version.zip"
           notes="$RUNNER_TEMP/notes.md"
           awk -v heading="## $version " 'index($0, "## ") == 1 { found = index($0, heading) == 1; next } found' CHANGELOG.md > "$notes"
           grep -q '[^[:space:]]' "$notes"
           # shellcheck disable=SC2016 # the backticks are literal
           printf '\nSHA-256: `%s`\n' "$(shasum -a 256 "$zip" | cut -d ' ' -f 1)" >> "$notes"
-          gh release create "$GITHUB_REF_NAME" "$zip" --verify-tag --title "MovaSwitch $GITHUB_REF_NAME" --notes-file "$notes"
+          gh release create "$version" "$zip" --verify-tag --title "MovaSwitch v$version" --notes-file "$notes"
 
   # A separate job, so a failed push can be rerun without publishing the release again.
   cask:
@@ -71,8 +71,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          version="${GITHUB_REF_NAME#v}"
-          digest=$(gh release view "$GITHUB_REF_NAME" --json assets \
+          version="$GITHUB_REF_NAME"
+          digest=$(gh release view "$version" --json assets \
             --jq ".assets[] | select(.name == \"MovaSwitch-v$version.zip\") | .digest")
           scripts/update-cask.sh "$version" "${digest#sha256:}" homebrew-tap/Casks/mova-switch.rb
       - name: Push the cask
@@ -84,5 +84,5 @@ jobs:
           fi
           git config user.name mova-switch-release-bot
           git config user.email actions@users.noreply.github.com
-          git commit -m "mova-switch: update to ${GITHUB_REF_NAME#v}" Casks/mova-switch.rb
+          git commit -m "mova-switch: update to $GITHUB_REF_NAME" Casks/mova-switch.rb
           git push

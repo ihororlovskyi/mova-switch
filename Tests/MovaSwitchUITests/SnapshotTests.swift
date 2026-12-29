@@ -103,7 +103,7 @@ struct SnapshotTests {
 
   @Test func about() async throws {
     for (mode, appearance) in appearances {
-      for tag in [nil, "v0.0.3"] {
+      for tag in [nil, "0.0.3"] {
         let about = AboutWindow(version: version, icon: icon, showUpdates: {}, open: { _ in })
         about.update(availableTag: tag)
         try await snapshot(about.window, "about-\(tag == nil ? "plain" : "update")-\(mode)", appearance)

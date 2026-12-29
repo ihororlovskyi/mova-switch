@@ -31,10 +31,10 @@ public struct AppVersion: Equatable, Sendable {
     [full, build ?? "", commit ?? ""].joined(separator: " ")
   }
 
-  /// "Version 0.0.2-rc1 (abc1234)".
+  /// "Version v0.0.2-rc1 (abc1234)".
   public var line: String? {
     guard !number.isEmpty else { return nil }
-    return "Version " + full + (commit.map { " (\($0))" } ?? "")
+    return "Version v" + full + (commit.map { " (\($0))" } ?? "")
   }
 
   /// "Released 24 Dec 2026".

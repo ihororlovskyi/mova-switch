@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.0.4 - Not released
+
+### Changed
+
+1. About shows the version with `v` and no longer has a license line.
+2. The button that repeats the check in the Check for Updates window is called **Check Again**.
+3. Release tags have no `v`: `0.0.4` instead of `v0.0.4`.
+
 ## 0.0.3 - 2026-12-28
 
 Includes the changes of 0.0.2, which was not released on its own.

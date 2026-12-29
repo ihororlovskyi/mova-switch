@@ -5,7 +5,7 @@ English <-> Ukrainian. Type `ghbdsn` with the English layout on and press Space:
 MovaSwitch replaces it with `привіт` and switches the input source to Ukrainian.
 Type `руддщ` in Ukrainian and you get `hello`.
 
-Status: prototype 0.0.3. Apple Silicon, macOS 14 or later.
+Status: prototype 0.0.4. Apple Silicon, macOS 14 or later.
 
 ## How it works
 
@@ -87,7 +87,7 @@ A write that was cut off can leave a second copy of either file beside it, with 
 end of its name. **Clear History…** and **Clear Exceptions…** delete that copy too.
 
 The only network request is the update check: it asks GitHub for the latest release
-when you choose **Check for Updates…** or click **Check for Updates** in its window.
+when you choose **Check for Updates…** or click **Check Again** in its window.
 Nothing about your typing is sent.
 
 ## Install

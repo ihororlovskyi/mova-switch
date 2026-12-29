@@ -1,5 +1,6 @@
 #!/bin/sh
 # Writes a released version and its ZIP checksum into the Homebrew cask.
+# Tags after v0.0.3 have no "v", so the download link loses it too.
 set -e
 
 USAGE="usage: update-cask.sh <version> <sha256> <cask file>"
@@ -34,10 +35,15 @@ fi
 UPDATED=$(mktemp)
 trap 'rm -f "$UPDATED"' EXIT
 sed -e "s/^  version \".*\"$/  version \"$VERSION\"/" \
-  -e "s/^  sha256 \".*\"$/  sha256 \"$SHA\"/" "$CASK" > "$UPDATED"
+  -e "s/^  sha256 \".*\"$/  sha256 \"$SHA\"/" \
+  -e 's|/releases/download/v#{version}/|/releases/download/#{version}/|' "$CASK" > "$UPDATED"
 # A cask in another format would otherwise stay on the old version without an error.
 if ! grep -Fqx "  version \"$VERSION\"" "$UPDATED" || ! grep -Fqx "  sha256 \"$SHA\"" "$UPDATED"; then
   echo "No version and sha256 lines to update in $CASK" >&2
+  exit 1
+fi
+if ! grep -Fq '/releases/download/#{version}/' "$UPDATED"; then
+  echo "No download link to update in $CASK" >&2
   exit 1
 fi
 cat "$UPDATED" > "$CASK"

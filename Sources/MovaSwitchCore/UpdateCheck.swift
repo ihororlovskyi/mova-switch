@@ -11,7 +11,7 @@ public enum UpdateCheck {
   public enum Result: Equatable, Sendable {
     case current
     case ahead
-    /// The tag, always with "v".
+    /// The tag, always without "v": releases after 0.0.3 have none.
     case available(String)
   }
 
@@ -29,7 +29,7 @@ public enum UpdateCheck {
           !release.draft, !release.prerelease, let latest = AppVersion.parts(of: release.tag_name)
     else { throw Failure.response }
     guard let current = AppVersion.parts(of: installed.number) else { throw Failure.version }
-    let tag = "v" + latest.map(String.init).joined(separator: ".")
+    let tag = latest.map(String.init).joined(separator: ".")
     if current.lexicographicallyPrecedes(latest) { return .available(tag) }
     if latest.lexicographicallyPrecedes(current) { return .ahead }
     // A release candidate is older than the release of the same number.
