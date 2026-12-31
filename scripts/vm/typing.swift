@@ -49,6 +49,18 @@ case "keys":
     guard let code = CGKeyCode(item.drop { $0 == "^" }) else { fail("no key \(item)") }
     press(code, item.hasPrefix("^") ? .maskShift : [])
   }
+case "spells":
+  // macOS lists a language before its dictionary is there, and accepts every word until then.
+  let nonsense = ["en": "zzxqj", "uk": "ґґжщ"], known = ["en": "hello", "uk": "привіт"]
+  for language in arguments.dropFirst() {
+    let right = { (word: String) in
+      NSSpellChecker.shared.checkSpelling(of: word, startingAt: 0, language: language, wrap: false,
+                                          inSpellDocumentWithTag: 0, wordCount: nil).location == NSNotFound
+    }
+    guard let word = known[language], let wrong = nonsense[language], right(word), !right(wrong) else {
+      fail("no dictionary for \(language)")
+    }
+  }
 default:
-  fail("commands: layout [LANGUAGE], enable LANGUAGE..., keys CODE...")
+  fail("commands: layout [LANGUAGE], enable LANGUAGE..., keys CODE..., spells LANGUAGE...")
 }

@@ -73,6 +73,19 @@ class Typing:
                 "defaults write com.apple.TextEdit CorrectSpellingAutomatically -bool false")
     return "layouts for en and uk, TextEdit without corrections of its own"
 
+  def dictionaries(self):
+    """A clean image has only the English dictionary. macOS loads one from Apple for every language in the list of the user."""
+    spells = lambda: self.vm.run(f"{GUEST_DIR}/typing spells en uk", check=False).returncode == 0
+    if spells():
+      return "en and uk were there"
+    self.vm.run("defaults write -g AppleLanguages -array en-US uk-UA")
+    self.tool("layout", "uk")
+    try:
+      self.vm.wait_for("the Ukrainian dictionary", spells, 300)
+    except Failed:
+      raise Skipped("macOS did not load the Ukrainian spelling dictionary in 5 minutes, and without it the app fixes nothing")
+    return "macOS loaded the Ukrainian one after Ukrainian was added to the languages"
+
   def tool(self, *arguments):
     return self.vm.run(f"{GUEST_DIR}/typing " + " ".join(map(str, arguments))).text
 
@@ -123,11 +136,10 @@ def counts(app):
   return number(rows, "Corrections this session: "), number(rows, "Corrections total: ")
 
 
-def dictionaries(app):
+def ready(app):
   rows = app.confirm() and app.rows()
-  missing = [row for row in rows if "spelling dictionary" in row]
-  if missing:
-    raise Skipped(f"the image has no dictionary, so the app fixes nothing: {missing}")
+  if missing := [row for row in rows if "spelling dictionary" in row]:
+    raise Failed(f"macOS has both dictionaries, but the app says {missing}")
   return "both permissions and both dictionaries are there"
 
 
@@ -397,8 +409,9 @@ def test(report, vm, app, archive):
   typing = Typing(vm)
   report.check("install", "the candidate", lambda: vmtest.install_candidate(vm, app, archive))
   report.check("typing", "keyboard layouts and TextEdit", lambda: typing.prepare(), ["install"])
+  report.check("dictionaries", "spelling dictionaries of macOS", typing.dictionaries, ["typing"])
   report.check("authorize", vmtest.WORKS, app.new_build, ["typing"])
-  report.check("ready", "the app can fix words", lambda: (dictionaries(app), typing.open())[0], ["authorize"])
+  report.check("ready", "the app can fix words", lambda: (ready(app), typing.open())[0], ["dictionaries", "authorize"])
   for name, title, body in (
     ("words", "words in the wrong layout, both ways", lambda: words(typing)),
     ("layout", "the layout switches with the fix", lambda: layout(typing)),

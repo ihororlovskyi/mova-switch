@@ -97,8 +97,9 @@ The proof is what the menu of MovaSwitch says. SIP is off in the images of Cirru
 ## What is typed
 
 `functional` enables an English and a Ukrainian layout, presses keys by their codes in TextEdit and reads the text. The words
-are made up for the test. Without a Ukrainian spelling dictionary in the image the app fixes nothing, and the verdict is
-`INCOMPLETE`.
+are made up for the test. A clean image has no Ukrainian spelling dictionary, and without one the app fixes nothing. The test
+adds Ukrainian to the languages of the user of the VM, and macOS loads the dictionary from Apple, usually within a minute. When
+it does not come in 5 minutes, the verdict is `INCOMPLETE`.
 
 ## Rules
 
