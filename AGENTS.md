@@ -13,6 +13,11 @@ layout. The app is in `Sources/MovaSwitch`, the detector in `Sources/MovaSwitchC
    add no network requests besides the update check that the user starts (`README.md`, "Privacy").
 1. `.github/workflows/auto-reviewer.yaml` names the `CI` workflow, its `test` job and its
    `pull_request` trigger: change them in both files together.
+1. To test the app in a disposable macOS VM run `scripts/vm-test.sh run --candidate <.app or ZIP>` from
+   the root of this repository (`scripts/build-app.sh` builds the app). It gives the app its permissions
+   in the VM without a password or a person; `open` keeps the VM in a window for a manual check. It needs
+   Tart and a checkout of macOS Hub, `ihororlovskyi/macos-aiassist`: on a new Mac start with
+   `scripts/vm-test.sh setup`. Requirements and limits are in `vm/README.md` of the hub.
 
 ## Git and replies
 
