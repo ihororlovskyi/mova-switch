@@ -8,6 +8,7 @@ WHAT is a commit, a MovaSwitch.app or its ZIP; without it the last commit is bui
 everything passed, 1 a check failed, 2 nothing was started, 3 nothing failed but some checks could not run.
 """
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
@@ -28,25 +29,31 @@ DATA = "Library/Application Support/com.ihororlovskyi.mova-switch"
 CODES = {"b": 11, "c": 8, "d": 2, "e": 14, "f": 3, "g": 5, "h": 4, "l": 37, "m": 46, "n": 45, "o": 31, "p": 35, "r": 15,
          "s": 1, "t": 17, "w": 13, "1": 18, " ": 49}
 RETURN, LEFT, RIGHT, KEY_Z = 36, 123, 124, 6
-# Looks for the words in every file of the app, as text and as macOS stores it in a binary property list.
-SEARCH = '''import os, sys
-bundle, words = sys.argv[1], sys.argv[2:]
-looked, found = 0, []
-for top in (os.path.expanduser("~/Library"), os.environ["TMPDIR"], "/tmp", "/Library/Logs"):
-  for folder, _, names in os.walk(top):
+# Looks for the words in every file of the app, and in every other file of the user that changed since the given time: the
+# app could write anywhere. TextEdit holds the text itself. The words are looked for as text and as a binary property list has them.
+SEARCH = '''import json, os, sys
+since, tops, words = float(sys.argv[1]), sys.argv[2].split(":"), sys.argv[3:]
+own, others, found, closed = 0, 0, [], []
+for top in tops:
+  for folder, folders, names in os.walk(top):
+    folders[:] = [name for name in folders if "TextEdit" not in name and name != "vm-test"]
     for name in names:
       path = os.path.join(folder, name)
-      if bundle not in path and "MovaSwitch" not in path:
+      mine = "com.ihororlovskyi.mova-switch" in path or "MovaSwitch" in path
+      if "TextEdit" in name or not os.path.isfile(path) or os.path.islink(path):
         continue
       try:
+        if not mine and os.stat(path).st_mtime < since:
+          continue
         data = open(path, "rb").read()
       except OSError:
+        if mine:
+          closed.append(path)
         continue
-      looked += 1
+      own, others = own + mine, others + (not mine)
       if any(word.encode(code) in data for word in words for code in ("utf-8", "utf-16-be", "utf-16-le")):
         found.append(path)
-print(looked)
-print("\\n".join(found))
+print(json.dumps({"own": own, "others": others, "found": found, "closed": closed}))
 '''
 
 
@@ -284,27 +291,32 @@ def count_fixes(typing, app):
   return f"session {session} to {session + 2}, total {total} to {total + 2}"
 
 
-def search(vm, *texts):
+def search(vm, since, *texts):
   script = vm.write("search.py", SEARCH)
-  looked, *found = vm.run(f"/usr/bin/python3 {script} com.ihororlovskyi.mova-switch " + " ".join(texts), timeout=120).text.splitlines()
-  return int(looked), [path for path in found if path]
+  tops = '"$HOME:$TMPDIR:/private/tmp:/Library/Logs:/Users/Shared"'
+  result = json.loads(vm.run(f"/usr/bin/python3 {script} {since} {tops} " + " ".join(texts), timeout=180).stdout)
+  if result["closed"]:
+    raise Failed(f"files of the app that nobody can read: {result['closed']}")
+  return result
 
 
 def private(typing, app):
+  since = typing.vm.run("date +%s").text
   words(typing)
-  # Until Settings writes the defaults of the app there may be a moment.
+  # Until macOS writes the preferences of the app there may be a moment.
   time.sleep(2)
-  looked, found = search(typing.vm, "привіт", "ghbdsn", "руддщ")
-  if not looked:
+  result = search(typing.vm, since, "привіт", "ghbdsn", "руддщ")
+  if not result["own"]:
     raise Failed("the search saw no file of the app")
-  if found:
-    raise Failed(f"typed text is in {found}")
+  if result["found"]:
+    raise Failed(f"typed text is in {result['found']}")
   log = typing.vm.run("/usr/bin/log show --last 15m --info --debug --predicate 'process == \"MovaSwitch\"'", timeout=180).stdout.decode()
   if len(log.splitlines()) < 2:
     raise Failed("the log has no line of the app, so it proves nothing")
   if any(word in log for word in ("привіт", "ghbdsn", "руддщ")):
     raise Failed("typed text is in the log")
-  return f"{looked} files of the app and {len(log.splitlines())} lines of the log"
+  return (f"{result['own']} files of the app, {result['others']} other files changed meanwhile, "
+          f"{len(log.splitlines())} lines of the log")
 
 
 def history(typing, app):
@@ -317,7 +329,7 @@ def history(typing, app):
   if "привіт" not in text or "hello" not in text:
     raise Failed(f"the history holds {text!r}")
   # The search of the check before finds a word that is there.
-  if not search(vm, "привіт")[1]:
+  if not search(vm, 0, "привіт")["found"]:
     raise Failed("the search for typed text does not find the history")
   if vm.run(f"stat -f %Lp {file}").text != "600":
     raise Failed("other users can read the history")
@@ -336,9 +348,11 @@ def updates(app):
   vm = app.vm
   address = vm.run("curl -fsS -o /dev/null -w '%{redirect_url}' https://github.com/ihororlovskyi/mova-switch/releases/latest").text
   latest = [int(part) for part in address.rsplit("/", 1)[1].lstrip("v").split(".")]
-  own = [int(part) for part in vmtest.app_info(vm, app)["CFBundleShortVersionString"].split(".")]
-  expected = ("is ready to install." if own < latest else "This version is newer than the latest stable release." if own > latest
-              else "MovaSwitch is up to date.")
+  info = vmtest.app_info(vm, app)
+  own = [int(part) for part in info["CFBundleShortVersionString"].split(".")]
+  # A release candidate is older than the release of the same number.
+  expected = ("is ready to install." if own < latest or (own == latest and "AppPrerelease" in info)
+              else "This version is newer than the latest stable release." if own > latest else "MovaSwitch is up to date.")
   app.menu("Check for Updates…")
 
   def answer():
