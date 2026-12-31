@@ -28,9 +28,10 @@ DATA = "Library/Application Support/com.ihororlovskyi.mova-switch"
 # Key codes of a US keyboard by the character they carry, those the words below need.
 CODES = {"b": 11, "c": 8, "d": 2, "e": 14, "f": 3, "g": 5, "h": 4, "l": 37, "m": 46, "n": 45, "o": 31, "p": 35, "r": 15,
          "s": 1, "t": 17, "w": 13, "1": 18, " ": 49}
-RETURN, LEFT, RIGHT, KEY_Z = 36, 123, 124, 6
+RETURN, LEFT, RIGHT, DOWN, KEY_Z = 36, 123, 124, 125, 6
 # Looks for the words in every file of the app, and in every other file of the user that changed since the given time: the
-# app could write anywhere. TextEdit holds the text itself. The words are looked for as text and as a binary property list has them.
+# app could write anywhere. TextEdit holds the text itself, and the agent of Tart writes down the commands of this test, words
+# included. The words are looked for as text and as a binary property list has them.
 SEARCH = '''import json, os, sys
 since, tops, words = float(sys.argv[1]), sys.argv[2].split(":"), sys.argv[3:]
 own, others, found, closed = 0, 0, [], []
@@ -40,7 +41,7 @@ for top in tops:
     for name in names:
       path = os.path.join(folder, name)
       mine = "com.ihororlovskyi.mova-switch" in path or "MovaSwitch" in path
-      if "TextEdit" in name or not os.path.isfile(path) or os.path.islink(path):
+      if "TextEdit" in name or name == "tart-guest-agent.log" or not os.path.isfile(path) or os.path.islink(path):
         continue
       try:
         if not mine and os.stat(path).st_mtime < since:
@@ -93,6 +94,8 @@ class Typing:
     self.vm.run(f"open -a TextEdit '{self.vm.write('typing.txt', '')}'")
     self.vm.wait_element("TextEdit", "AXTextArea", "")
     self.vm.ui("click", "TextEdit", "AXTextArea", "")
+    # After a restart macOS brings the old text back, and the click can land in the middle of it.
+    self.vm.ui("key", DOWN, "command")
 
   def layout(self):
     return self.tool("layout")
