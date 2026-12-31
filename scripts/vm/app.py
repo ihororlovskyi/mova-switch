@@ -1,5 +1,5 @@
 """What the tests have to know about MovaSwitch: its names, its VM, and how it shows that macOS lets it work."""
-from auth import ask_person, forget_privacy, needs_person
+from auth import ask_person, forget_privacy, needs_person, show_question
 from tartvm import Failed, VM
 
 
@@ -97,6 +97,17 @@ class App:
       self.quit()
       forget_privacy(self.vm, self.bundle)
     return self.authorize()
+
+  def for_person(self):
+    """In a window: the question about the first missing permission stays open. The menu of the app leads to the next one."""
+    if missing := self.missing():
+      self.quit()
+      forget_privacy(self.vm, self.bundle)
+      self.open()
+      self.menu("Open Privacy Settings...")
+      show_question(self.vm, self.name, missing[0])
+      needs_person(self.name, missing)
+    return self.ALLOWED
 
   def settings(self):
     self.open()

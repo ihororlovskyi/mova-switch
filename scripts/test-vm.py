@@ -360,7 +360,7 @@ def updates(app):
     texts = [item.get("value", "") for item in vm.elements(app.bundle) if item["role"] == "AXStaticText"]
     if any("limiting requests" in text for text in texts):
       raise Skipped("GitHub limits the requests of this network")
-    return next((text for text in texts if text.endswith(expected)), None)
+    return next((text for text in texts if text == expected), None)
 
   return vm.wait_for(f"the answer {expected}", answer, 30)
 
