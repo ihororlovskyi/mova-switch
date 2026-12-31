@@ -32,8 +32,16 @@ DATA = "Library/Application Support/com.ihororlovskyi.mova-switch"
 SEARCH = '''import json, os, sys
 since, tops, words = float(sys.argv[1]), sys.argv[2].split(":"), sys.argv[3:]
 own, others, found, closed = 0, 0, [], []
+
+
+def refused(reason):
+  # A file that went away meanwhile holds nothing any more.
+  if not isinstance(reason, FileNotFoundError):
+    closed.append(str(reason))
+
+
 for top in tops:
-  for folder, folders, names in os.walk(top):
+  for folder, folders, names in os.walk(top, onerror=refused):
     folders[:] = [name for name in folders if "TextEdit" not in name and name != "vm-test"]
     for name in names:
       path = os.path.join(folder, name)
@@ -44,9 +52,8 @@ for top in tops:
         if not mine and os.stat(path).st_mtime < since:
           continue
         data = open(path, "rb").read()
-      except OSError:
-        if mine:
-          closed.append(path)
+      except OSError as reason:
+        refused(reason)
         continue
       own, others = own + mine, others + (not mine)
       if any(word.encode(code) in data for word in words for code in ("utf-8", "utf-16-be", "utf-16-le")):
@@ -226,9 +233,10 @@ def count_fixes(typing, app):
 def search(vm, since, *texts):
   script = vm.write("search.py", SEARCH)
   tops = '"$HOME:$TMPDIR:/private/tmp:/Library/Logs:/Users/Shared"'
-  result = json.loads(vm.run(f"/usr/bin/python3 {script} {since} {tops} " + " ".join(texts), timeout=180).stdout)
+  # Only root can read every file.
+  result = json.loads(vm.run(f"sudo -n /usr/bin/python3 {script} {since} {tops} " + " ".join(texts), timeout=180).stdout)
   if result["closed"]:
-    raise Failed(f"files of the app that nobody can read: {result['closed']}")
+    raise Failed(f"files that nobody can read: {result['closed']}")
   return result
 
 

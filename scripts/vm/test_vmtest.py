@@ -260,8 +260,13 @@ class SearchTest(unittest.TestCase):
         os.utime(path, (changed, changed))
       result = json.loads(subprocess.run([sys.executable, "-", "5", folder, "привіт"], input=script.encode(),
                                          capture_output=True, check=True).stdout)
+      Path(folder, "elsewhere").chmod(0)
+      closed = json.loads(subprocess.run([sys.executable, "-", "5", folder, "привіт"], input=script.encode(),
+                                         capture_output=True, check=True).stdout)["closed"]
     self.assertEqual({Path(path).name for path in result["found"]}, {"old", "elsewhere"})
     self.assertEqual((result["own"], result["others"], result["closed"]), (1, 2, []))
+    # What nobody could read is never taken for clean.
+    self.assertEqual(len(closed), 1)
 
 
 class CheckTest(unittest.TestCase):
@@ -488,6 +493,14 @@ class RunTest(unittest.TestCase):
     self.assertEqual([row["checks"][0] for row in data["functions"]],
                      ["install", "open", "authorize", "version", "update", "authorize-update", "restart", "authorize-restart",
                       "uninstall"])
+
+  def test_a_step_that_never_ran_is_no_pass(self):
+    with mock.patch.object(vmtest, "update"):
+      code, data = self.run_with()
+    self.assertEqual((code, data["verdict"]), (3, "INCOMPLETE"))
+    self.assertIn("missing", {row["result"] for row in data["functions"] if row["checks"] == ["update"]})
+    with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
+      self.assertEqual(vmtest.finish(tartvm.Report(folder, {}), folder), 3)
 
   def test_both_reports_have_one_form(self):
     app = mock.Mock(functions={"reads": ("a",)}, apart=())
