@@ -111,7 +111,8 @@ class App:
       forget_privacy(self.vm, self.bundle)
       self.open()
       self.menu("Open Privacy Settings...")
-      show_question(self.vm, self.name, missing[0])
+      if not show_question(self.vm, self.name, missing[0]):
+        raise Failed(f"macOS shows no question about {missing[0]}")
       needs_person(self.name, missing)
     return self.ALLOWED
 
