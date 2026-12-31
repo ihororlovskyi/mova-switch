@@ -313,7 +313,8 @@ def restart(typing, app, seen):
   typing.open()
   typing.word("ghbdsn ", "en")
   time.sleep(5)
-  seen["word"], seen["menu"] = typing.line(), [row for row in app.rows() if "spelling dictionary" in row]
+  seen["word"] = typing.line()
+  seen["menu"] = [row for row in app.rows() if "spelling dictionary" in row]
   session, now = counts(app)
   fixed = int(seen["word"] == "привіт ")
   if (session, now) != (fixed, total + fixed):
@@ -324,10 +325,10 @@ def restart(typing, app, seen):
 
 
 def first_word(seen):
-  if "menu" not in seen:
+  if "word" not in seen:
     raise Skipped("the check after the restart ended before a word was typed")
   if seen["word"] != "привіт ":
-    raise Failed(f"the first word after the login stayed {seen['word']!r}, the menu says {seen['menu'] or 'nothing about it'}")
+    raise Failed(f"the first word after the login stayed {seen['word']!r}, the menu says {seen.get('menu') or 'nothing about it'}")
   return "ghbdsn became привіт"
 
 
