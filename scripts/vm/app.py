@@ -136,7 +136,11 @@ class App:
     typing.open()
     try:
       late = self.first_words(typing)
-      return words(typing) + late
+      text = words(typing) + late
+      if late:
+        # The app works by now, but a user has met words that stayed wrong.
+        raise Failed(text)
+      return text
     finally:
       self.vm.run("pkill -x TextEdit", check=False)
 
