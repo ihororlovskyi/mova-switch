@@ -1,7 +1,7 @@
 # VM tests of MovaSwitch
 
-They install MovaSwitch in a disposable macOS VM, give it the two permissions it needs, check it and delete the VM.
-No person and no password take part. The Mac you work on is not touched: `run` and `functional` open no window on it, and its
+They install MovaSwitch in a disposable macOS VM, check it and delete the VM. The two permissions it needs are given by a
+person, once, in a VM that is kept for that: see [Permissions](#permissions). The Mac you work on is not touched: `run` and `functional` open no window on it, and its
 clipboard, folders, Keychain and permissions are not shared with the VM.
 
 Everything the tests need is in this repository.
@@ -27,7 +27,7 @@ Everything the tests need is in this repository.
 
 Nothing starts without the file. The tests read the name from it and compare it with the user of the guest. Of the password they
 only check that it is there: nothing they do needs it, and they never type, print or copy it. It is for a person who works in
-the window of `open`. The VM itself is described in [app.py](app.py).
+the window of `open` or `prepare`. The VM itself is described in [app.py](app.py).
 
 ## Every day
 
@@ -37,7 +37,7 @@ scripts/vm-test.sh run --candidate <path>   # the same with an .app or its ZIP a
 scripts/vm-test.sh functional               # what the app does, for the last commit
 scripts/vm-test.sh functional --candidate <commit, .app or ZIP>
 scripts/vm-test.sh open --candidate <path>  # the same installation in a window, for a person
-scripts/vm-test.sh prepare                  # once: keeps a VM with the released app ready to use
+scripts/vm-test.sh prepare --candidate <path>  # once: a person allows this build in the window of a VM that is kept
 scripts/vm-test.sh run --profile ready      # starts from that VM instead of the clean one
 ```
 
@@ -69,16 +69,29 @@ the same fields in both, `contract`, `app`, `kind`, `verdict`, `exit code`, `ver
 
 `APART` in the output names what no VM can show: a physical keyboard and apps of other makers. Check that on a Mac.
 
-## Permissions without a password
+## Permissions
 
-System Settings asks for an administrator before it moves a switch of Accessibility or Input Monitoring. The runner types no
-password. Inside the clone, and only after the guest has said that it is a virtual machine, it lets System Settings change
-without one (`security authorizationdb`), moves the switch in the window as a user does, and puts the rules of macOS back. The
-proof is what the menu of MovaSwitch says, because the switch moves before macOS has decided. When macOS asks for a password all
-the same, the check is `skipped` and the verdict `INCOMPLETE`: use `open` and allow it by hand.
+macOS asks for an administrator before it allows Input Monitoring and Accessibility. This question is for a person. The runner
+types no password, changes no rule of macOS and writes nothing into its list of permissions, also not in a VM that is deleted.
 
-Tried with macOS 14.8 in the VM. Another macOS can ask for other rights: `RIGHTS` in `auth.py` says how to see them. SIP is off
-in the images of Cirrus Labs.
+1. In a clean VM `run` still tests the installation, the first open, the update, the start at login and the uninstall, and
+   `functional` tests Check for Updates. Everything that needs a permission is `skipped`, so both end with `INCOMPLETE`.
+2. A person allows a build once:
+
+   ```sh
+   scripts/vm-test.sh prepare --candidate <.app or ZIP>
+   ```
+
+   A window of the VM opens at the switch of MovaSwitch, first for Input Monitoring, then for Accessibility, and the terminal
+   says what is asked. Type the password of the user of the VM there (`TART_USER_PASSWORD`, never the one of your Mac) and
+   choose Modify Settings. Without an answer within an hour the VM is deleted. Then it is shut down and kept as
+   `vmtest-mova-switch-ready`, and tests only clone it.
+3. While that VM exists `functional` starts from a clone of it, and `run --profile ready` does the same. macOS keeps the
+   permissions for that very build and for builds signed with the same certificate (`build-rc.sh`). A build with an ad-hoc
+   signature, also the one `functional` makes from a commit, is another app to macOS and needs its own `prepare`: delete the
+   old VM first with `tart delete vmtest-mova-switch-ready`.
+
+The proof is what the menu of MovaSwitch says. SIP is off in the images of Cirrus Labs.
 
 ## What is typed
 

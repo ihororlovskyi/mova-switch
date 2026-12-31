@@ -396,7 +396,7 @@ def test(report, vm, app, archive):
   typing = Typing(vm)
   report.check("install", "the candidate", lambda: vmtest.install_candidate(vm, app, archive))
   report.check("typing", "keyboard layouts and TextEdit", lambda: typing.prepare(), ["install"])
-  report.check("authorize", "permissions without a password", app.authorize, ["typing"])
+  report.check("authorize", vmtest.WORKS, app.new_build, ["typing"])
   report.check("ready", "the app can fix words", lambda: (dictionaries(app), typing.open())[0], ["authorize"])
   for name, title, body in (
     ("words", "words in the wrong layout, both ways", lambda: words(typing)),
@@ -414,10 +414,10 @@ def test(report, vm, app, archive):
     ("counts", "count and total", lambda: count_fixes(typing, app)),
     ("private", "no typed text in files and in the log", lambda: private(typing, app)),
     ("history", "recorded words", lambda: history(typing, app)),
-    ("updates", "Check for Updates", lambda: updates(app)),
     ("restart", "after a restart of macOS", lambda: restart(typing, app)),
   ):
     report.check(name, title, body, ["ready"])
+  report.check("updates", "Check for Updates", lambda: updates(app), ["install"])
 
 
 def main():
@@ -425,13 +425,16 @@ def main():
   parser.add_argument("--candidate", default="HEAD", metavar="WHAT", help="a commit, an .app or its ZIP")
   parser.add_argument("--template", default=vmtest.App.template, metavar="NAME", help="the clean VM, only ever cloned")
   args = parser.parse_args()
-  args.profile, args.wait = "clean", 0
+  args.wait = 0
   signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
   output = ROOT / "build/vm" / time.strftime("%Y%m%d-%H%M%S-functional")
   output.mkdir(parents=True)
   work = Path(tempfile.mkdtemp(prefix="vmtest."))
   try:
-    vmtest.check_host(args.template)
+    # A person allowed the app there. macOS keeps that for the same build and for builds signed with the same certificate.
+    ready = args.template == vmtest.App.template and vmtest.READY in vmtest.machines()
+    args.profile = "ready" if ready else "clean"
+    vmtest.check_host(vmtest.READY if ready else args.template)
     if Path(args.candidate).suffix not in (".app", ".zip"):
       args.candidate = build(args.candidate, work)
     vm, app, report, archive, template = vmtest.start(args, output, work)

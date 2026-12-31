@@ -1,5 +1,5 @@
 """What the tests have to know about MovaSwitch: its names, its VM, and how it shows that macOS lets it work."""
-from auth import allow_privacy, forget_privacy
+from auth import ask_person, forget_privacy, needs_person
 from tartvm import Failed, VM
 
 
@@ -32,6 +32,7 @@ class App:
   # What no VM can show. A person checks it on a Mac, and no result here speaks about it.
   apart = ("a physical keyboard", "apps of other makers, such as terminals and editors")
   PERMISSIONS = ("Input Monitoring", "Accessibility")
+  ALLOWED = "the app says Input Monitoring: allowed, Accessibility: allowed"
 
   def __init__(self, vm):
     self.vm = vm
@@ -62,36 +63,39 @@ class App:
     self.vm.ui("key", 53)
     return rows
 
+  def missing(self):
+    self.open()
+    rows = self.rows()
+    return [name for name in self.PERMISSIONS if f"{name}: allowed" not in rows]
+
   def authorize(self):
-    """Gives the app what it needs and returns what the app says about it."""
+    """What the app says about its permissions. Nothing here gives one."""
+    if missing := self.missing():
+      needs_person(self.name, missing)
+    return self.ALLOWED
+
+  def confirm(self):
+    """The same where the permissions were there before, so a missing one is a failure."""
+    if missing := self.missing():
+      raise Failed(f"the app lost {' and '.join(missing)}")
+    return self.ALLOWED
+
+  def ask_person(self):
     for permission in self.PERMISSIONS:
-      self.open()
-      if f"{permission}: not allowed" in self.rows():
+      if permission in self.missing():
         # The app asks macOS for the first missing permission, which puts it into the list.
         self.menu("Open Privacy Settings...")
-      allow_privacy(self.vm, self.name, permission)
+        ask_person(self.vm, self.name, permission)
       self.quit()
     return self.confirm()
 
   def new_build(self):
     """The same for an update, which macOS can take for another app."""
-    self.open()
-    rows = self.rows()
-    lost = [name for name in self.PERMISSIONS if f"{name}: not allowed" in rows]
-    if not lost:
-      return "the new build kept the permissions. " + self.confirm()
-    self.quit()
-    forget_privacy(self.vm, self.bundle)
-    return f"macOS dropped {' and '.join(lost)} for the new build. " + self.authorize()
-
-  def confirm(self):
-    """What the app says about its permissions, without giving anything again."""
-    self.open()
-    rows = self.rows()
-    missing = [name for name in self.PERMISSIONS if f"{name}: allowed" not in rows]
-    if missing:
-      raise Failed(f"the app has no {' and no '.join(missing)}: {rows}")
-    return "the app says Input Monitoring: allowed, Accessibility: allowed"
+    if self.missing():
+      # The row of the old build would stand in the way of a person who allows the new one.
+      self.quit()
+      forget_privacy(self.vm, self.bundle)
+    return self.authorize()
 
   def settings(self):
     self.open()
