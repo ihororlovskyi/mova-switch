@@ -87,7 +87,8 @@ class App:
         self.menu("Open Privacy Settings...")
         ask_person(self.vm, self.name, permission)
       self.quit()
-    return self.confirm()
+    # Whoever chose Cancel has not allowed the app, and that is no fault of the app.
+    return self.authorize()
 
   def new_build(self):
     """The same for an update, which macOS can take for another app."""

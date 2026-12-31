@@ -347,11 +347,12 @@ def history(typing, app):
 def updates(app):
   vm = app.vm
   address = vm.run("curl -fsS -o /dev/null -w '%{redirect_url}' https://github.com/ihororlovskyi/mova-switch/releases/latest").text
-  latest = [int(part) for part in address.rsplit("/", 1)[1].lstrip("v").split(".")]
+  tag = address.rsplit("/", 1)[1].lstrip("v")
+  latest = [int(part) for part in tag.split(".")]
   info = vmtest.app_info(vm, app)
   own = [int(part) for part in info["CFBundleShortVersionString"].split(".")]
   # A release candidate is older than the release of the same number.
-  expected = ("is ready to install." if own < latest or (own == latest and "AppPrerelease" in info)
+  expected = (f"MovaSwitch v{tag} is ready to install." if own < latest or (own == latest and "AppPrerelease" in info)
               else "This version is newer than the latest stable release." if own > latest else "MovaSwitch is up to date.")
   app.menu("Check for Updates…")
 
