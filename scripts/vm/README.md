@@ -125,7 +125,7 @@ scripts/vm-test.sh shared remove            # deletes both VMs of this queue
 4. A person answers the two questions of macOS once, in the window of `join`. A candidate with another signature has no permission
    there, so the checks that need it are skipped and the verdict is `INCOMPLETE`.
 5. A VM with one of the two names that this queue did not make belongs to somebody else: nothing is touched, and the job does not start.
-6. The verdict is `Smoke`, in `smoke.json`. It is never a proof of a clean installation, and none of `Lifecycle` or `Functional`: a
+6. The report is of the kind `Smoke`, in `smoke.json`, with the verdicts above. It is never a proof of a clean installation, and none of `Lifecycle` or `Functional`: a
    release is accepted with `run` and `functional`, each in a clean clone of its own.
 
 ## Rules
