@@ -29,7 +29,7 @@ DATA = "Library/Application Support/com.ihororlovskyi.mova-switch"
 # Looks for the words in every file of the app, and in every other file of the user that changed since the given time: the
 # app could write anywhere. TextEdit holds the text itself, and the agent of Tart writes down the commands of this test, words
 # included. The words are looked for as text and as a binary property list has them.
-SEARCH = '''import json, os, sys
+SEARCH = '''import json, os, stat, sys
 since, tops, words = float(sys.argv[1]), sys.argv[2].split(":"), sys.argv[3:]
 own, others, found, closed = 0, 0, [], []
 
@@ -46,10 +46,11 @@ for top in tops:
     for name in names:
       path = os.path.join(folder, name)
       mine = "com.ihororlovskyi.mova-switch" in path or "MovaSwitch" in path
-      if "TextEdit" in name or name == "tart-guest-agent.log" or not os.path.isfile(path) or os.path.islink(path):
+      if "TextEdit" in name or name == "tart-guest-agent.log":
         continue
       try:
-        if not mine and os.stat(path).st_mtime < since:
+        info = os.lstat(path)
+        if not stat.S_ISREG(info.st_mode) or not mine and info.st_mtime < since:
           continue
         data = open(path, "rb").read()
       except OSError as reason:

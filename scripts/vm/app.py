@@ -121,11 +121,11 @@ class App:
 
   def first_words(self, typing):
     """Right after a login the spelling service of macOS can be without the dictionary. The app then says that it fixes nothing, and
-    goes on saying so until a few words are typed. Says how many words of the user stayed wrong meanwhile."""
+    goes on saying so until a few words are typed. Says how many words that took."""
     for count in range(6):
       self.open()
       if not any("spelling dictionary" in row for row in self.rows()):
-        return f"; the first {count} after the login stayed wrong, macOS had no dictionary yet" if count else ""
+        return f"; the app had no dictionary from macOS until {count} words were typed" if count else ""
       typing.word("ghbdsn ", "en")
       time.sleep(4)
     raise Failed("after 6 words the app still says that a spelling dictionary is missing")

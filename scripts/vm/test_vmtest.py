@@ -5,6 +5,7 @@ import json
 import io
 import os
 from pathlib import Path
+import plistlib
 import signal
 import subprocess
 import sys
@@ -260,13 +261,18 @@ class SearchTest(unittest.TestCase):
         os.utime(path, (changed, changed))
       result = json.loads(subprocess.run([sys.executable, "-", "5", folder, "привіт"], input=script.encode(),
                                          capture_output=True, check=True).stdout)
+      again = lambda: json.loads(subprocess.run([sys.executable, "-", "5", folder, "привіт"], input=script.encode(),
+                                                capture_output=True, check=True).stdout)["closed"]
       Path(folder, "elsewhere").chmod(0)
-      closed = json.loads(subprocess.run([sys.executable, "-", "5", folder, "привіт"], input=script.encode(),
-                                         capture_output=True, check=True).stdout)["closed"]
+      closed = again()
+      # Its names can be read, and nothing about the files.
+      Path(folder, "MovaSwitch").chmod(0o400)
+      unknown = again()
+      Path(folder, "MovaSwitch").chmod(0o700)
     self.assertEqual({Path(path).name for path in result["found"]}, {"old", "elsewhere"})
     self.assertEqual((result["own"], result["others"], result["closed"]), (1, 2, []))
     # What nobody could read is never taken for clean.
-    self.assertEqual(len(closed), 1)
+    self.assertEqual((len(closed), len(unknown)), (1, 2))
 
 
 class CheckTest(unittest.TestCase):
@@ -501,6 +507,23 @@ class RunTest(unittest.TestCase):
     self.assertIn("missing", {row["result"] for row in data["functions"] if row["checks"] == ["update"]})
     with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
       self.assertEqual(vmtest.finish(tartvm.Report(folder, {}), folder), 3)
+
+  def test_a_candidate_is_one_app_and_nothing_else(self):
+    app = vmtest.App.name + ".app"
+    with tempfile.TemporaryDirectory() as folder:
+      for number, names in enumerate(([app], [app, "Another.app"])):
+        work, source = Path(folder, f"work{number}"), Path(folder, f"source{number}")
+        work.mkdir()
+        for name in names:
+          (source / name / "Contents").mkdir(parents=True)
+          (source / name / "Contents/Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": vmtest.App.bundle}))
+        archive = Path(folder, f"{number}.zip")
+        subprocess.run(["ditto", "-c", "-k", str(source), str(archive)], check=True)
+        if len(names) == 1:
+          self.assertEqual(vmtest.unpack(archive, work)[1]["CFBundleIdentifier"], vmtest.App.bundle)
+        else:
+          with self.assertRaisesRegex(tartvm.Refused, "Another.app"):
+            vmtest.unpack(archive, work)
 
   def test_both_reports_have_one_form(self):
     app = mock.Mock(functions={"reads": ("a",)}, apart=())
