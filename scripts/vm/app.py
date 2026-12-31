@@ -1,5 +1,6 @@
 """What the tests have to know about MovaSwitch: its names, its VM, and how it shows that macOS lets it work."""
 from auth import ask_person, forget_privacy, needs_person, show_question
+from keyboard import Typing, words
 from tartvm import Failed, VM
 
 
@@ -32,6 +33,8 @@ class App:
   # What no VM can show. A person checks it on a Mac, and no result here speaks about it.
   apart = ("a physical keyboard", "apps of other makers, such as terminals and editors")
   PERMISSIONS = ("Input Monitoring", "Accessibility")
+  # Settings that the app writes by itself: another app of the shared VM may not count that as a change.
+  own_settings = ("correctionTotal", "launchedBuilds")
   ALLOWED = "the app says Input Monitoring: allowed, Accessibility: allowed"
 
   def __init__(self, vm):
@@ -108,6 +111,19 @@ class App:
       show_question(self.vm, self.name, missing[0])
       needs_person(self.name, missing)
     return self.ALLOWED
+
+  def equip(self):
+    """What the shared VM needs once, before the app can work there."""
+    typing = Typing(self.vm)
+    return typing.prepare() + ", " + typing.dictionaries()
+
+  def smoke(self):
+    typing = Typing(self.vm)
+    typing.open()
+    try:
+      return words(typing)
+    finally:
+      self.vm.run("pkill -x TextEdit", check=False)
 
   def settings(self):
     self.open()
