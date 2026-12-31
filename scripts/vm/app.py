@@ -31,6 +31,7 @@ class App:
     "recorded words and Clear History": ("history",),
     "Check for Updates": ("updates",),
     "fixes after a restart": ("restart",),
+    "the first word after a login is fixed": ("first-word",),
   }
   # What no VM can show. A person checks it on a Mac, and no result here speaks about it.
   apart = ("a physical keyboard", "apps of other makers, such as terminals and editors")

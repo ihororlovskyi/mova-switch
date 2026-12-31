@@ -306,15 +306,26 @@ def updates(app):
   return vm.wait_for(f"the answer {expected}", answer, 30)
 
 
-def restart(typing, app):
+def restart(typing, app, seen):
   total = counts(app)[1]
   text = vmtest.restart(typing.vm, app)
-  if counts(app) != (0, total):
-    raise Failed(f"the counts are {counts(app)}, not {(0, total)}")
+  # Typed before anybody opens the menu, as a user does it. Whether it was fixed is a check of its own.
   typing.open()
+  typing.word("ghbdsn ", "en")
+  time.sleep(5)
+  seen["word"], seen["menu"] = typing.line(), [row for row in app.rows() if "spelling dictionary" in row]
+  session, now = counts(app)
+  if session > 1 or now != total + session:
+    raise Failed(f"the counts are {(session, now)}, the total was {total}")
   late = app.first_words(typing)
   words(typing)
   return text + "; the total stays, words are fixed" + late
+
+
+def first_word(seen):
+  if seen["word"] != "привіт ":
+    raise Failed(f"the first word after the login stayed {seen['word']!r}, the menu says {seen['menu'] or 'nothing about it'}")
+  return "ghbdsn became привіт"
 
 
 def build(commit, work):
@@ -336,7 +347,7 @@ def build(commit, work):
 
 
 def test(report, vm, app, archive):
-  typing = Typing(vm)
+  typing, seen = Typing(vm), {}
   report.check("install", "the candidate", lambda: vmtest.install_candidate(vm, app, archive))
   report.check("typing", "keyboard layouts and TextEdit", lambda: typing.prepare(), ["install"])
   report.check("dictionaries", "spelling dictionaries of macOS", typing.dictionaries, ["typing"])
@@ -358,9 +369,10 @@ def test(report, vm, app, archive):
     ("counts", "count and total", lambda: count_fixes(typing, app)),
     ("private", "no typed text in files and in the log", lambda: private(typing, app)),
     ("history", "recorded words", lambda: history(typing, app)),
-    ("restart", "after a restart of macOS", lambda: restart(typing, app)),
+    ("restart", "after a restart of macOS", lambda: restart(typing, app, seen)),
   ):
     report.check(name, title, body, ["ready"])
+  report.check("first-word", "the first word after a login", lambda: first_word(seen), ["restart"])
   report.check("updates", "Check for Updates", lambda: updates(app), ["install"])
 
 
