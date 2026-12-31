@@ -19,7 +19,7 @@ import time
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent / "vm"))
-from tartvm import Failed, GUEST_DIR, HERE, Refused, Skipped  # noqa: E402
+from tartvm import Failed, GUEST_DIR, Refused, Skipped  # noqa: E402
 import vmtest  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -57,13 +57,6 @@ class Typing:
     self.vm = vm
 
   def prepare(self):
-    tool = self.vm.output / ".typing"
-    subprocess.run(["swiftc", "-O", "-target", "arm64-apple-macos14.0", "-o", str(tool), str(HERE / "typing.swift")],
-                   check=True, capture_output=True)
-    try:
-      self.vm.run(f"chmod 755 {self.vm.put(tool, 'typing')}")
-    finally:
-      tool.unlink(missing_ok=True)
     self.tool("enable", "en", "uk")
     # macOS must not correct what is typed: only MovaSwitch may.
     for name in ("NSAutomaticSpellingCorrectionEnabled", "NSAutomaticCapitalizationEnabled",
@@ -438,7 +431,7 @@ def main():
     return 2
   finally:
     shutil.rmtree(work, ignore_errors=True)
-    (output / ".ui").unlink(missing_ok=True)
+    shutil.rmtree(output / ".tools", ignore_errors=True)
 
 
 if __name__ == "__main__":

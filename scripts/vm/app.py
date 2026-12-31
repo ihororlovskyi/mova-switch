@@ -1,6 +1,6 @@
 """What the tests have to know about MovaSwitch: its names, its VM, and how it shows that macOS lets it work."""
 from auth import allow_privacy, forget_privacy
-from tartvm import Failed
+from tartvm import Failed, VM
 
 
 class App:
@@ -8,6 +8,8 @@ class App:
   # The clean VM and the image it is made from.
   template = "sonoma-base"
   image = "ghcr.io/cirruslabs/macos-sonoma-base@sha256:e2ebdfc4d354b336fe00d729c11a8136a019b8046f41cc183a2fe51b85d18f49"
+  # The VM that `open` shows to a person.
+  window_vm = VM
   # Addresses that must lead nowhere in the VM. The app calls only GitHub, for the update check.
   hosts = ()
   # What a user needs from the app, and the checks of scripts/test-vm.py that prove it.
