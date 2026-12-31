@@ -315,14 +315,17 @@ def restart(typing, app, seen):
   time.sleep(5)
   seen["word"], seen["menu"] = typing.line(), [row for row in app.rows() if "spelling dictionary" in row]
   session, now = counts(app)
-  if session > 1 or now != total + session:
-    raise Failed(f"the counts are {(session, now)}, the total was {total}")
+  fixed = int(seen["word"] == "привіт ")
+  if (session, now) != (fixed, total + fixed):
+    raise Failed(f"the counts are {(session, now)} after {fixed} fixed words, the total was {total}")
   late = app.first_words(typing)
   words(typing)
   return text + "; the total stays, words are fixed" + late
 
 
 def first_word(seen):
+  if "menu" not in seen:
+    raise Skipped("the check after the restart ended before a word was typed")
   if seen["word"] != "привіт ":
     raise Failed(f"the first word after the login stayed {seen['word']!r}, the menu says {seen['menu'] or 'nothing about it'}")
   return "ghbdsn became привіт"
@@ -372,7 +375,7 @@ def test(report, vm, app, archive):
     ("restart", "after a restart of macOS", lambda: restart(typing, app, seen)),
   ):
     report.check(name, title, body, ["ready"])
-  report.check("first-word", "the first word after a login", lambda: first_word(seen), ["restart"])
+  report.check("first-word", "the first word after a login", lambda: first_word(seen), ["ready"])
   report.check("updates", "Check for Updates", lambda: updates(app), ["install"])
 
 

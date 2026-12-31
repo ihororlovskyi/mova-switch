@@ -2,6 +2,8 @@
 import ast
 import contextlib
 import json
+import importlib.machinery
+import importlib.util
 import io
 import os
 from pathlib import Path
@@ -273,6 +275,53 @@ class SearchTest(unittest.TestCase):
     self.assertEqual((result["own"], result["others"], result["closed"]), (1, 2, []))
     # What nobody could read is never taken for clean.
     self.assertEqual((len(closed), len(unknown)), (1, 2))
+
+
+class RestartTest(unittest.TestCase):
+  """The word that is typed right after a login."""
+
+  def setUp(self):
+    path = vmtest.ROOT / "scripts/test-vm.py"
+    loader = importlib.machinery.SourceFileLoader("test_vm_script", str(path))
+    self.script = importlib.util.module_from_spec(importlib.util.spec_from_loader("test_vm_script", loader))
+    loader.exec_module(self.script)
+
+  def restart(self, line, after, seen):
+    typing, app = mock.Mock(), mock.Mock()
+    typing.line.return_value = line
+    app.rows.return_value = []
+    app.first_words.return_value = ""
+    with mock.patch.object(self.script, "counts", side_effect=[(4, 7), after]), mock.patch.object(self.script, "words"), \
+         mock.patch.object(vmtest, "restart", return_value="restarted"), mock.patch.object(self.script.time, "sleep"):
+      return self.script.restart(typing, app, seen)
+
+  def test_the_counts_follow_the_first_word(self):
+    self.restart("привіт ", (1, 8), {})
+    self.restart("ghbdsn ", (0, 7), {})
+    for line, after in (("привіт ", (0, 7)), ("привіт ", (1, 7)), ("ghbdsn ", (1, 8)), ("ghbdsn ", (0, 0))):
+      with self.assertRaises(tartvm.Failed):
+        self.restart(line, after, {})
+
+  def test_the_first_word_is_judged_also_after_a_failed_restart(self):
+    seen = {}
+    with self.assertRaises(tartvm.Failed):
+      self.restart("ghbdsn ", (9, 9), seen)
+    with self.assertRaises(tartvm.Failed):
+      self.script.first_word(seen)
+    with self.assertRaises(tartvm.Skipped):
+      self.script.first_word({})
+
+    def broken(typing, app, seen):
+      seen.update(word="ghbdsn ", menu=[])
+      raise tartvm.Failed("later")
+
+    checks = dict.fromkeys(("words", "layout", "short_words", "kept_words", "undo", "exceptions", "password", "cancel", "enabled",
+                            "count_fixes", "private", "history", "updates", "ready"), mock.DEFAULT)
+    with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()), \
+         mock.patch.multiple(self.script, restart=broken, Typing=mock.DEFAULT, **checks), mock.patch.object(vmtest, "install_candidate"):
+      report = tartvm.Report(folder, {})
+      self.script.test(report, mock.MagicMock(), mock.MagicMock(), "x")
+      self.assertEqual((report.result("restart"), report.result("first-word")), ("failed", "failed"))
 
 
 class CheckTest(unittest.TestCase):
