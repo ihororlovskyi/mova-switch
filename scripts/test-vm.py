@@ -311,8 +311,9 @@ def restart(typing, app):
   if counts(app) != (0, total):
     raise Failed(f"the counts are {counts(app)}, not {(0, total)}")
   typing.open()
+  late = app.first_words(typing)
   words(typing)
-  return text + "; the total stays, words are fixed"
+  return text + "; the total stays, words are fixed" + late
 
 
 def build(commit, work):

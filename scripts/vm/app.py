@@ -1,4 +1,6 @@
 """What the tests have to know about MovaSwitch: its names, its VM, and how it shows that macOS lets it work."""
+import time
+
 from auth import ask_person, forget_privacy, needs_person, show_question
 from keyboard import Typing, words
 from tartvm import Failed, VM
@@ -117,11 +119,23 @@ class App:
     typing = Typing(self.vm)
     return typing.prepare() + ", " + typing.dictionaries()
 
+  def first_words(self, typing):
+    """Right after a login the spelling service of macOS can be without the dictionary. The app then says that it fixes nothing, and
+    goes on saying so until a few words are typed. Says how many words of the user stayed wrong meanwhile."""
+    for count in range(6):
+      self.open()
+      if not any("spelling dictionary" in row for row in self.rows()):
+        return f"; the first {count} after the login stayed wrong, macOS had no dictionary yet" if count else ""
+      typing.word("ghbdsn ", "en")
+      time.sleep(4)
+    raise Failed("after 6 words the app still says that a spelling dictionary is missing")
+
   def smoke(self):
     typing = Typing(self.vm)
     typing.open()
     try:
-      return words(typing)
+      late = self.first_words(typing)
+      return words(typing) + late
     finally:
       self.vm.run("pkill -x TextEdit", check=False)
 
