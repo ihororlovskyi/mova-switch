@@ -274,6 +274,9 @@ class RecoverTest(Machines):
     self.assertEqual(len(self.known), 2)
     shared.recover()
     self.assertEqual(set(self.known), {shared.NAME})
+    # The name of a clone that got its own is forgotten: a later VM with it is not of this queue.
+    shared.copy(shared.NAME, shared.CLEAN)
+    self.assertNotIn("making", shared.read("owner.json"))
 
   def test_a_vm_that_somebody_makes_with_the_name_meanwhile_is_theirs(self):
     self.both()
@@ -366,6 +369,7 @@ class SmokeTest(Machines):
     self.vm.wait_for.side_effect = lambda _, body, *__: body()
     self.vm.run.return_value.returncode = 0
     self.vm.close.side_effect = lambda: self.closed.append(True)
+    self.restart = mock.Mock(return_value="restarted")
     self.app.confirm.return_value = self.app.new_build.return_value = self.app.smoke.return_value = "fine"
     self.look = mock.Mock(side_effect=lambda *_: {"Two": {"code": ["1"], "process": ["7"]}})
 
@@ -376,7 +380,7 @@ class SmokeTest(Machines):
     (self.folder / "output").mkdir(exist_ok=True)
     with mock.patch.multiple(shared, App=app, begin=begin, look=self.look), \
          mock.patch.multiple(shared.vmtest, unpack=mock.Mock(return_value=("zip", {})), identity=mock.Mock(return_value=("v1", "abc")),
-                             install_candidate=mock.DEFAULT, note_version=mock.Mock(return_value="v1")):
+                             install_candidate=mock.DEFAULT, note_version=mock.Mock(return_value="v1"), restart=self.restart):
       code = shared.smoke(mock.Mock(wait=0, candidate=candidate), self.folder / "output", self.folder)
     self.assertEqual(self.closed, [True])
     return code, json.loads((self.folder / "output/smoke.json").read_text())["verdict"]
@@ -385,6 +389,7 @@ class SmokeTest(Machines):
     self.assertEqual(self.smoke(), (0, "PASS"))
     self.assertIsNone(shared.read("state.json"))
     self.assertNotIn("Two", str(self.app.mock_calls))
+    self.restart.assert_not_called()
 
   def test_a_change_of_another_app_fails_and_the_vm_is_made_again(self):
     self.look.side_effect = [{"Two": {"code": ["1"], "process": ["7"]}}, {"Two": {"code": ["2"], "process": ["7"]}}]
@@ -397,6 +402,15 @@ class SmokeTest(Machines):
   def test_a_candidate_never_stays(self):
     self.assertEqual(self.smoke("One.app"), (0, "PASS"))
     self.assertIsNotNone(shared.read("state.json"))
+
+  def test_a_candidate_has_to_start_at_login(self):
+    """The VM started with the version before it, so that start says nothing about the candidate."""
+    self.restart.side_effect = tartvm.Failed("the app did not start")
+    self.assertEqual(self.smoke("One.app"), (1, "FAIL"))
+
+  def test_an_app_alone_shows_nothing_about_the_others(self):
+    shared.write("members.json", {"One": MEMBERS["One"]})
+    self.assertEqual(self.smoke(), (3, "INCOMPLETE"))
 
   def test_a_missing_permission_is_no_pass(self):
     self.app.new_build.side_effect = tartvm.Skipped("macOS wants a person")
