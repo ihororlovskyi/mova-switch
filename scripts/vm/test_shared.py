@@ -119,9 +119,6 @@ class Machines(QueueTest):
         patch = mock.patch.object(target, name, value)
         patch.start()
         self.addCleanup(patch.stop)
-    patch = mock.patch.object(tartvm, "LOCK", self.folder / "lock")
-    patch.start()
-    self.addCleanup(patch.stop)
 
   def make(self, name, state="stopped"):
     folder = self.folder / "vms" / name
@@ -287,6 +284,7 @@ class RecoverTest(Machines):
     self.dies = None
     self.make(shared.CLEAN)
     shared.clear()
+    self.assertNotIn("making", shared.read("owner.json"))
     with self.assertRaises(shared.Refused):
       shared.delete(shared.CLEAN)
     self.assertIn(shared.CLEAN, self.known)
@@ -407,6 +405,17 @@ class SmokeTest(Machines):
     """The VM started with the version before it, so that start says nothing about the candidate."""
     self.restart.side_effect = tartvm.Failed("the app did not start")
     self.assertEqual(self.smoke("One.app"), (1, "FAIL"))
+
+  def test_a_candidate_without_a_permission_starts_at_login_all_the_same(self):
+    self.app.new_build.side_effect = tartvm.Skipped("macOS wants a person")
+    self.assertEqual(self.smoke("One.app"), (3, "INCOMPLETE"))
+    self.restart.assert_called_once()
+
+  def test_a_restart_does_not_hide_an_app_that_ended(self):
+    """The candidate ends another app, and macOS starts it again."""
+    self.look.side_effect = [{"Two": {"code": ["1"], "process": [number]}} for number in ("7", "8", "9")]
+    self.assertEqual(self.smoke("One.app"), (1, "FAIL"))
+    self.assertIn("changed: Two: process", self.printed.getvalue())
 
   def test_an_app_alone_shows_nothing_about_the_others(self):
     shared.write("members.json", {"One": MEMBERS["One"]})

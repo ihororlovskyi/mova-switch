@@ -249,7 +249,8 @@ def copy(source, name):
 
 def clear():
   """Deletes the clone of a job that died before it got its name. The name was noted before the clone and nobody can guess it."""
-  making = (read("owner.json") or {}).get("making")
+  owner = read("owner.json") or {}
+  making = owner.pop("making", None)
   known = machines()
   if making in known:
     if known[making]["State"] != "stopped":
@@ -258,6 +259,8 @@ def clear():
     if result.returncode:
       # Its name stays noted, and nothing new is made before it is gone.
       raise Refused(f"tart delete {making}: {result.stderr.decode()}")
+  if making:
+    write("owner.json", owner)
 
 
 def delete(name):
@@ -321,6 +324,7 @@ class SharedVM(VM):
 
   def __init__(self, output, window=False):
     super().__init__(CLEAN, NAME, output, window)
+    self.name = NAME
 
   def clone(self):
     if not own(NAME, machines()):
@@ -437,7 +441,7 @@ def begin(args, output, window=False):
 
 def end(report, output, candidate):
   steps = ("login", "others-before", "update", "authorize", "icons", "smoke", "others")
-  code = vmtest.finish(report, output, (*steps, "restart") if candidate else steps)
+  code = vmtest.finish(report, output, (*steps, "restart", "others-restart") if candidate else steps)
   result = next(word for word, number in CODES.items() if number == code)
   rows = [{"function": item["title"], "result": item["result"], "checks": [item["id"]]} for item in report.items]
   print(save_verdict(output, "Smoke", App, result, code, rows, report.facts))
@@ -520,11 +524,12 @@ def smoke(args, output, work):
         report.check("authorize", vmtest.WORKS, app.new_build if archive else app.confirm, ["update"])
         report.check("icons", "every icon is in the menu bar", lambda: all_shown(vm, members), ["login"])
         report.check("smoke", "the app does its work beside the others", app.smoke, ["authorize"])
+        report.check("others", "the other apps stay as they were", lambda: unchanged(vm, others, before), ["others-before"])
         if archive:
-          # The first check saw the version that was there before.
-          report.check("restart", "the candidate starts at login", lambda: vmtest.restart(vm, app) and all_run(vm, members), ["authorize"])
-        report.check("others", "the other apps stay as they were",
-                     lambda: unchanged(vm, others, before, report.result("restart") in ("passed", "failed")), ["others-before"])
+          # The first start of macOS was the one of the version before it.
+          report.check("restart", "the candidate starts at login", lambda: vmtest.restart(vm, app) and all_run(vm, members), ["update"])
+          report.check("others-restart", "the other apps stay as they were after the restart",
+                       lambda: unchanged(vm, others, before, True), ["others-before", "restart"])
     finally:
       report.vm = None
       vm.close()
