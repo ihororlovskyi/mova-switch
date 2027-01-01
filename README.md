@@ -170,7 +170,12 @@ scripts/test.sh        # unit tests of the detector, updates, history, exception
 scripts/build-app.sh   # ad-hoc signed build/MovaSwitch.app
 scripts/build-rc.sh 1  # release candidate of a clean commit in build/rc/
 scripts/check-rc.sh    # types into its own window to check the app in /Applications
+scripts/vm-test.sh run         # installs, allows, updates and removes the app in a disposable macOS VM
+scripts/vm-test.sh functional  # types into real apps of such a VM and checks the fixes
 ```
+
+The last two need [Tart](https://tart.run) and leave your Mac alone:
+[scripts/vm/README.md](scripts/vm/README.md) has the setup and the meaning of the results.
 
 Candidates are signed with the maintainer's own certificate, so that macOS keeps the
 permissions from one candidate to the next. To build one yourself, set

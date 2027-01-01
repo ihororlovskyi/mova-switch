@@ -5,14 +5,32 @@ layout. The app is in `Sources/MovaSwitch`, the detector in `Sources/MovaSwitchC
 
 ## Work and checks
 
-1. Before a commit run what CI runs: `scripts/test.sh`, `scripts/build-app.sh` and
-   `sh -n install.sh`. They need Xcode and XcodeGen.
+1. Before a commit run what CI runs: `python3 scripts/vm/test_vmtest.py`, `python3 scripts/vm/test_shared.py`,
+   `scripts/test.sh`, `scripts/build-app.sh` and `sh -n install.sh`. They need Xcode and XcodeGen.
 1. Change project settings in `project.yml`: the scripts generate the Xcode project from it, and Git
    ignores the result.
 1. The app sees every key press. Keep typed text in memory only: never write it to disk or a log, and
    add no network requests besides the update check that the user starts (`README.md`, "Privacy").
 1. `.github/workflows/auto-reviewer.yaml` names the `CI` workflow, its `test` job and its
    `pull_request` trigger: change them in both files together.
+1. Test the app in a disposable macOS VM, on your own and from this repository alone:
+   1. `scripts/vm-test.sh doctor` says what is missing. It checks that `.env/.env` exists, that Git ignores it and
+      that `TART_USERNAME` and `TART_USER_PASSWORD` are set, without showing a value. `scripts/vm/README.md` says
+      how to make the file on a new Mac. When both are set, never ask the user for them again.
+   1. `scripts/vm-test.sh run --candidate <.app or ZIP>` tests the life cycle (install, permissions, update, restart, uninstall),
+      `scripts/vm-test.sh functional` what the app does.
+   1. `Lifecycle PASS` and `Functional PASS` are two results, and `INCOMPLETE` is no pass: name what was not
+      tested. `open` keeps the VM in a window for a person.
+   1. macOS asks for an administrator before it allows both permissions. Only a person answers, once, in the window that
+      `prepare` opens (`scripts/vm/README.md`, Permissions). Never type the password into it, never change the rules of
+      macOS for it, also not in a VM: without the answer the result is `INCOMPLETE`.
+   1. When macOS wants a person, do not get around it: report that one blocker. Never use an account or a password
+      of the Mac itself, never print a value of `.env/.env` and never commit the file.
+   1. `scripts/vm-test.sh shared smoke` is a quick look in one VM shared with other apps, one job at a time. Its verdict
+      `Smoke` never accepts a release: only `run` and `functional` in clean clones do. Change only this app there.
+   1. macOS allows two running VMs: never stop or change one you did not start.
+1. The runner has tests of its own, which need no VM and run in CI: `python3 scripts/vm/test_vmtest.py` and
+   `python3 scripts/vm/test_shared.py`. A new function of the app needs its check in `scripts/test-vm.py` and its line in `scripts/vm/app.py`.
 
 ## Git and replies
 
